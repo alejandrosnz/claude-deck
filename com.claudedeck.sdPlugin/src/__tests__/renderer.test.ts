@@ -6,7 +6,13 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderButtonImage, svgToDataUrl, formatRemaining, formatResetTime, type ButtonRenderState } from '../renderer';
+import {
+  renderButtonImage,
+  svgToDataUrl,
+  formatRemaining,
+  formatResetTime,
+  type ButtonRenderState,
+} from '../renderer';
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -26,7 +32,9 @@ describe('svgToDataUrl', () => {
   it('round-trips the SVG string correctly', () => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg"><text>hello</text></svg>';
     const url = svgToDataUrl(svg);
-    const decoded = Buffer.from(url.replace('data:image/svg+xml;base64,', ''), 'base64').toString('utf-8');
+    const decoded = Buffer.from(url.replace('data:image/svg+xml;base64,', ''), 'base64').toString(
+      'utf-8',
+    );
     expect(decoded).toBe(svg);
   });
 
@@ -77,27 +85,39 @@ describe('renderButtonImage — usage state', () => {
 
   describe('colour thresholds', () => {
     it('uses green for percent = 0', () => {
-      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 0 }, '5h'))).toContain('#2ecc40');
+      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 0 }, '5h'))).toContain(
+        '#2ecc40',
+      );
     });
 
     it('uses green for percent = 70 (boundary)', () => {
-      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 70 }, '5h'))).toContain('#2ecc40');
+      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 70 }, '5h'))).toContain(
+        '#2ecc40',
+      );
     });
 
     it('uses amber for percent = 71 (just above green threshold)', () => {
-      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 71 }, '5h'))).toContain('#ff851b');
+      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 71 }, '5h'))).toContain(
+        '#ff851b',
+      );
     });
 
     it('uses amber for percent = 90 (boundary)', () => {
-      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 90 }, '5h'))).toContain('#ff851b');
+      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 90 }, '5h'))).toContain(
+        '#ff851b',
+      );
     });
 
     it('uses red for percent = 91 (just above amber threshold)', () => {
-      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 91 }, '5h'))).toContain('#ff4136');
+      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 91 }, '5h'))).toContain(
+        '#ff4136',
+      );
     });
 
     it('uses red for percent = 100', () => {
-      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 100 }, '5h'))).toContain('#ff4136');
+      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 100 }, '5h'))).toContain(
+        '#ff4136',
+      );
     });
   });
 
@@ -204,7 +224,7 @@ describe('renderButtonImage — XML escaping in label', () => {
     expect(svg).toContain('&quot;hi&quot;');
   });
 
-  it("escapes single quotes", () => {
+  it('escapes single quotes', () => {
     const svg = decodeSvg(renderButtonImage({ kind: 'nodata' }, "it's"));
     expect(svg).toContain('it&#39;s');
   });
@@ -214,27 +234,37 @@ describe('renderButtonImage — XML escaping in label', () => {
 
 describe('renderButtonImage — reset state', () => {
   it('renders the remaining time text', () => {
-    const svg = decodeSvg(renderButtonImage({ kind: 'reset', remaining: '1h 30m', resetTime: '14:30' }, '5h'));
+    const svg = decodeSvg(
+      renderButtonImage({ kind: 'reset', remaining: '1h 30m', resetTime: '14:30' }, '5h'),
+    );
     expect(svg).toContain('1h 30m');
   });
 
   it('renders the reset time text', () => {
-    const svg = decodeSvg(renderButtonImage({ kind: 'reset', remaining: '45m', resetTime: 'Mon 14:30' }, '7d'));
+    const svg = decodeSvg(
+      renderButtonImage({ kind: 'reset', remaining: '45m', resetTime: 'Mon 14:30' }, '7d'),
+    );
     expect(svg).toContain('Mon 14:30');
   });
 
   it('renders the "resets in" label', () => {
-    const svg = decodeSvg(renderButtonImage({ kind: 'reset', remaining: '2h 5m', resetTime: '09:00' }, '5h'));
+    const svg = decodeSvg(
+      renderButtonImage({ kind: 'reset', remaining: '2h 5m', resetTime: '09:00' }, '5h'),
+    );
     expect(svg).toContain('resets in');
   });
 
   it('uses white colour for remaining time', () => {
-    const svg = decodeSvg(renderButtonImage({ kind: 'reset', remaining: '1h 0m', resetTime: '18:00' }, '5h'));
+    const svg = decodeSvg(
+      renderButtonImage({ kind: 'reset', remaining: '1h 0m', resetTime: '18:00' }, '5h'),
+    );
     expect(svg).toContain('#ffffff');
   });
 
   it('XML-escapes remaining and resetTime strings', () => {
-    const svg = decodeSvg(renderButtonImage({ kind: 'reset', remaining: '< 1m', resetTime: 'a&b' }, '5h'));
+    const svg = decodeSvg(
+      renderButtonImage({ kind: 'reset', remaining: '< 1m', resetTime: 'a&b' }, '5h'),
+    );
     expect(svg).toContain('&lt; 1m');
     expect(svg).toContain('a&amp;b');
   });

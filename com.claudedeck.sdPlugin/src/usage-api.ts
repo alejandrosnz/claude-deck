@@ -67,7 +67,9 @@ export async function fetchUsage(): Promise<UsageData | null> {
   // Apply backoff if we have stale cache and are in a failure streak.
   const backoff = getBackoffMs();
   if (backoff > 0 && cachedData && age < backoff) {
-    logger.info(`[claude-deck] fetchUsage — backoff (failures=${consecutiveFailures} wait=${backoff / 1_000}s)`);
+    logger.info(
+      `[claude-deck] fetchUsage — backoff (failures=${consecutiveFailures} wait=${backoff / 1_000}s)`,
+    );
     return cachedData;
   }
 
@@ -127,7 +129,9 @@ async function doFetch(): Promise<UsageData | null> {
       if (ttl <= 0) {
         logger.warn('[claude-deck] OAuth token appears expired — attempting fetch anyway');
       } else if (ttl < TOKEN_EXPIRY_MARGIN_MS) {
-        logger.warn(`[claude-deck] OAuth token expires in ${Math.round(ttl / 60_000)}m — attempting fetch anyway`);
+        logger.warn(
+          `[claude-deck] OAuth token expires in ${Math.round(ttl / 60_000)}m — attempting fetch anyway`,
+        );
       }
     }
 

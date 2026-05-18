@@ -87,10 +87,11 @@ describe('parseUtilization', () => {
     expect(parseUtilization(100)).toBe(100);
   });
 
-  it('reads the "utilization" key', () => expect(parseUtilization({ utilization: 0.42 })).toBe(0.42));
-  it('reads the "percentage" key', () => expect(parseUtilization({ percentage: 0.80 })).toBe(0.80));
-  it('reads the "percent" key', () => expect(parseUtilization({ percent: 0.60 })).toBe(0.60));
-  it('reads the "usage" key', () => expect(parseUtilization({ usage: 0.30 })).toBe(0.30));
+  it('reads the "utilization" key', () =>
+    expect(parseUtilization({ utilization: 0.42 })).toBe(0.42));
+  it('reads the "percentage" key', () => expect(parseUtilization({ percentage: 0.8 })).toBe(0.8));
+  it('reads the "percent" key', () => expect(parseUtilization({ percent: 0.6 })).toBe(0.6));
+  it('reads the "usage" key', () => expect(parseUtilization({ usage: 0.3 })).toBe(0.3));
 
   it('returns null when no recognised key is present', () => {
     expect(parseUtilization({ other: 0.5 })).toBeNull();
@@ -164,7 +165,7 @@ describe('fetchUsage — happy path', () => {
     mockFetch.mockResolvedValueOnce(
       okResponse({
         five_hour: { percentage: 0.55, resetsAt: '2026-06-01T00:00:00Z' },
-        seven_day: { percent: 0.20, reset_at: '2026-06-08T00:00:00Z' },
+        seven_day: { percent: 0.2, reset_at: '2026-06-08T00:00:00Z' },
       }),
     );
     const data = await fetchUsage();
@@ -254,7 +255,11 @@ describe('fetchUsage — caching', () => {
 describe('fetchUsage — concurrent call deduplication', () => {
   it('issues only one HTTP request for concurrent calls', async () => {
     let resolveFirst!: (v: Response) => void;
-    mockFetch.mockReturnValueOnce(new Promise<Response>(r => { resolveFirst = r; }));
+    mockFetch.mockReturnValueOnce(
+      new Promise<Response>((r) => {
+        resolveFirst = r;
+      }),
+    );
 
     const p1 = fetchUsage();
     const p2 = fetchUsage();
@@ -267,7 +272,11 @@ describe('fetchUsage — concurrent call deduplication', () => {
 
   it('both concurrent callers receive the same result', async () => {
     let resolveFirst!: (v: Response) => void;
-    mockFetch.mockReturnValueOnce(new Promise<Response>(r => { resolveFirst = r; }));
+    mockFetch.mockReturnValueOnce(
+      new Promise<Response>((r) => {
+        resolveFirst = r;
+      }),
+    );
 
     const p1 = fetchUsage();
     const p2 = fetchUsage();

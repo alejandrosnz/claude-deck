@@ -26,7 +26,9 @@ vi.mock('../usage-api', () => ({
 // Render mock returns a stable string that encodes what was passed in so tests
 // can assert on routing without decoding base64 SVG.
 vi.mock('../renderer', () => ({
-  renderButtonImage: vi.fn((state: { kind: string }, label: string) => `img:${state.kind}:${label}`),
+  renderButtonImage: vi.fn(
+    (state: { kind: string }, label: string) => `img:${state.kind}:${label}`,
+  ),
   formatRemaining: vi.fn(() => '1h 30m'),
   formatResetTime: vi.fn(() => '14:30'),
 }));
@@ -113,18 +115,12 @@ describe('computeImage', () => {
   describe('when data is available (subscription plan with percent)', () => {
     it('passes the 5h percent to renderButtonImage', () => {
       computeImage('com.claudedeck.usage5h', subscriptionData);
-      expect(renderButtonImage).toHaveBeenCalledWith(
-        { kind: 'usage', percent: 42 },
-        '5h',
-      );
+      expect(renderButtonImage).toHaveBeenCalledWith({ kind: 'usage', percent: 42 }, '5h');
     });
 
     it('passes the 7d percent to renderButtonImage', () => {
       computeImage('com.claudedeck.usage7d', subscriptionData);
-      expect(renderButtonImage).toHaveBeenCalledWith(
-        { kind: 'usage', percent: 15 },
-        '7d',
-      );
+      expect(renderButtonImage).toHaveBeenCalledWith({ kind: 'usage', percent: 15 }, '7d');
     });
 
     it('returns the URL produced by renderButtonImage', () => {
@@ -171,7 +167,10 @@ describe('computeResetImage', () => {
 
   describe('when billing type is "api"', () => {
     it('renders nodata state', () => {
-      computeResetImage('com.claudedeck.usage5h', { ...subscriptionData, inferredBillingType: 'api' });
+      computeResetImage('com.claudedeck.usage5h', {
+        ...subscriptionData,
+        inferredBillingType: 'api',
+      });
       expect(renderButtonImage).toHaveBeenCalledWith({ kind: 'nodata' }, '5h');
     });
   });
@@ -243,7 +242,9 @@ describe('toggleResetInfoForButton', () => {
     _resetPollerStateForTesting();
 
     mockSetImage = vi.fn().mockResolvedValue(undefined);
-    vi.mocked(streamDeck.actions.getActionById).mockReturnValue({ setImage: mockSetImage } as never);
+    vi.mocked(streamDeck.actions.getActionById).mockReturnValue({
+      setImage: mockSetImage,
+    } as never);
     vi.mocked(fetchUsage).mockResolvedValue(subscriptionData);
     vi.mocked(renderButtonImage).mockImplementation(
       (state: { kind: string }, label: string) => `img:${state.kind}:${label}`,
@@ -263,7 +264,9 @@ describe('toggleResetInfoForButton', () => {
   });
 
   it('shows reset info image on first press', async () => {
-    registerButton('btn1', 'com.claudedeck.usage5h', { setImage: mockSetImage as unknown as KeyActionLike['setImage'] });
+    registerButton('btn1', 'com.claudedeck.usage5h', {
+      setImage: mockSetImage as unknown as KeyActionLike['setImage'],
+    });
     await flushPromises(); // drain initial poll
 
     mockSetImage.mockClear();
@@ -274,7 +277,9 @@ describe('toggleResetInfoForButton', () => {
   });
 
   it('shows reset info for 7d button', async () => {
-    registerButton('btn1', 'com.claudedeck.usage7d', { setImage: mockSetImage as unknown as KeyActionLike['setImage'] });
+    registerButton('btn1', 'com.claudedeck.usage7d', {
+      setImage: mockSetImage as unknown as KeyActionLike['setImage'],
+    });
     await flushPromises();
 
     vi.mocked(formatResetTime).mockReturnValue('Mon 14:30');
@@ -290,7 +295,9 @@ describe('toggleResetInfoForButton', () => {
   });
 
   it('reverts to usage image on second press', async () => {
-    registerButton('btn1', 'com.claudedeck.usage5h', { setImage: mockSetImage as unknown as KeyActionLike['setImage'] });
+    registerButton('btn1', 'com.claudedeck.usage5h', {
+      setImage: mockSetImage as unknown as KeyActionLike['setImage'],
+    });
     await flushPromises();
 
     toggleResetInfoForButton('btn1'); // first press → reset info
@@ -304,7 +311,9 @@ describe('toggleResetInfoForButton', () => {
   });
 
   it('auto-reverts to usage image after 10 seconds', async () => {
-    registerButton('btn1', 'com.claudedeck.usage5h', { setImage: mockSetImage as unknown as KeyActionLike['setImage'] });
+    registerButton('btn1', 'com.claudedeck.usage5h', {
+      setImage: mockSetImage as unknown as KeyActionLike['setImage'],
+    });
     await flushPromises();
 
     toggleResetInfoForButton('btn1');
@@ -320,7 +329,9 @@ describe('toggleResetInfoForButton', () => {
   });
 
   it('does not auto-revert if second press cancels the timer', async () => {
-    registerButton('btn1', 'com.claudedeck.usage5h', { setImage: mockSetImage as unknown as KeyActionLike['setImage'] });
+    registerButton('btn1', 'com.claudedeck.usage5h', {
+      setImage: mockSetImage as unknown as KeyActionLike['setImage'],
+    });
     await flushPromises();
 
     toggleResetInfoForButton('btn1'); // enter reset info mode
@@ -339,7 +350,9 @@ describe('toggleResetInfoForButton', () => {
   });
 
   it('poll during reset-info mode does not override the display', async () => {
-    registerButton('btn1', 'com.claudedeck.usage5h', { setImage: mockSetImage as unknown as KeyActionLike['setImage'] });
+    registerButton('btn1', 'com.claudedeck.usage5h', {
+      setImage: mockSetImage as unknown as KeyActionLike['setImage'],
+    });
     await flushPromises();
 
     toggleResetInfoForButton('btn1'); // enter reset info mode
@@ -359,8 +372,7 @@ describe('toggleResetInfoForButton', () => {
     // advancing 120 s triggers both. After the 10 s revert, the button is in usage mode,
     // so the 120 s poll WILL update it. So we just verify that the first call after the
     // 10 s revert is usage.
-    const calls = mockSetImage.mock.calls.map(c => c[0] as string);
+    const calls = mockSetImage.mock.calls.map((c) => c[0] as string);
     expect(calls[0]).toBe('img:usage:5h'); // 10 s auto-revert fires first
   });
 });
-

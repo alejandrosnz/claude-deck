@@ -33,8 +33,8 @@ const KEYCHAIN_SERVICE = 'Claude Code-credentials';
 function candidatePaths(): string[] {
   const home = homedir();
   return [
-    join(home, '.claude', '.credentials.json'),       // most common
-    join(home, '.claude', 'credentials.json'),         // without leading dot
+    join(home, '.claude', '.credentials.json'), // most common
+    join(home, '.claude', 'credentials.json'), // without leading dot
     join(home, '.config', 'claude', 'credentials.json'), // XDG config dir
     join(home, '.config', 'claude', '.credentials.json'),
   ];
@@ -55,10 +55,10 @@ export async function readCredentials(): Promise<OAuthCredentials | null> {
 
 function readFromKeychain(): OAuthCredentials | null {
   try {
-    const raw = execSync(
-      `security find-generic-password -s "${KEYCHAIN_SERVICE}" -w`,
-      { encoding: 'utf-8', timeout: 5_000 },
-    ).trim();
+    const raw = execSync(`security find-generic-password -s "${KEYCHAIN_SERVICE}" -w`, {
+      encoding: 'utf-8',
+      timeout: 5_000,
+    }).trim();
     return parseCredentialsJson(raw);
   } catch {
     return null;
@@ -79,9 +79,7 @@ function readFromFile(): OAuthCredentials | null {
       // File doesn't exist or is unreadable — try the next candidate path.
     }
   }
-  logger.warn(
-    `[claude-deck] No credentials file found. Tried: ${paths.join(', ')}`,
-  );
+  logger.warn(`[claude-deck] No credentials file found. Tried: ${paths.join(', ')}`);
   return null;
 }
 

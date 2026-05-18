@@ -21,7 +21,8 @@ export default {
     if (
       warning.code === 'CIRCULAR_DEPENDENCY' &&
       (warning.ids ?? []).every((id) => id.includes('node_modules'))
-    ) return;
+    )
+      return;
     warn(warning);
   },
 };

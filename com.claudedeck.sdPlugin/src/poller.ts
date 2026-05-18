@@ -14,7 +14,12 @@
 
 import { logger } from './log';
 import { fetchUsage, type UsageData } from './usage-api';
-import { renderButtonImage, formatRemaining, formatResetTime, type ButtonRenderState } from './renderer';
+import {
+  renderButtonImage,
+  formatRemaining,
+  formatResetTime,
+  type ButtonRenderState,
+} from './renderer';
 
 const POLL_INTERVAL_MS = 120_000;
 const RESET_INFO_DURATION_MS = 10_000;
@@ -52,7 +57,7 @@ let lastData: UsageData | null = null;
 
 export function registerButton(id: string, manifestId: string, keyAction: KeyActionLike): void {
   logger.info(`[claude-deck] registerButton id=${id} manifestId=${manifestId}`);
-  if (!registry.some(b => b.id === id)) {
+  if (!registry.some((b) => b.id === id)) {
     registry.push({ id, manifestId, keyAction, showingResetInfo: false, resetTimer: null });
     // Show loading state immediately when button appears
     void showLoadingState(id, manifestId, keyAction);
@@ -63,7 +68,7 @@ export function registerButton(id: string, manifestId: string, keyAction: KeyAct
 }
 
 export function unregisterButton(id: string): void {
-  const idx = registry.findIndex(b => b.id === id);
+  const idx = registry.findIndex((b) => b.id === id);
   if (idx !== -1) {
     const btn = registry[idx];
     if (btn.resetTimer !== null) clearTimeout(btn.resetTimer);
@@ -123,7 +128,11 @@ async function poll(): Promise<void> {
 
 // ── rendering ─────────────────────────────────────────────────────────────────
 
-async function showLoadingState(id: string, manifestId: string, keyAction: KeyActionLike): Promise<void> {
+async function showLoadingState(
+  id: string,
+  manifestId: string,
+  keyAction: KeyActionLike,
+): Promise<void> {
   try {
     const { label } = resolveButtonInfo(manifestId);
     const imageUrl = renderButtonImage({ kind: 'loading' }, label);
@@ -162,8 +171,10 @@ async function updateAllButtons(data: UsageData | null): Promise<void> {
  * usage view for the specific button instance that was pressed.
  */
 export function toggleResetInfoForButton(id: string): void {
-  logger.info(`[claude-deck] toggleResetInfo id=${id} registrySize=${registry.length} ids=${registry.map(b => b.id).join(',')}`);
-  const btn = registry.find(b => b.id === id);
+  logger.info(
+    `[claude-deck] toggleResetInfo id=${id} registrySize=${registry.length} ids=${registry.map((b) => b.id).join(',')}`,
+  );
+  const btn = registry.find((b) => b.id === id);
   logger.info(`[claude-deck] toggleResetInfo btnFound=${!!btn}`);
   if (!btn) return;
 

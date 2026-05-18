@@ -52,9 +52,10 @@ claude-deck/                              # Workspace root
 │       └── openaction-api.md             # Full OpenAction API reference (971 lines) — READ THIS
 ├── .github/
 │   └── workflows/
-│       ├── push.yml                      # typecheck + lint + test + build on every push
-│       ├── pr.yml                        # same + beta artifact upload on PRs
-│       └── release.yml                   # build + package + GitHub Release on version tags
+│       ├── ci-quality-gate.yml           # Shared: install → typecheck → lint → format:check → test → build → verify ESM
+│       ├── push.yml                      # Calls ci-quality-gate on push to master
+│       ├── pr.yml                        # Calls ci-quality-gate, then packages beta artifact
+│       └── release.yml                   # Calls ci-quality-gate, then packages and publishes release
 ├── scripts/
 │   ├── bump-version.mjs                  # Updates version in all 3 package.json / manifest files
 │   ├── package.mjs                       # Produces .streamDeckPlugin zip artifact
@@ -89,6 +90,7 @@ claude-deck/                              # Workspace root
 │           ├── usage-api.test.ts
 │           └── poller.test.ts
 ├── package.json                          # Root: proxies build/test, adds package + version:bump
+├── .prettierrc                            # Prettier config
 ├── AGENTS.md                             # This file
 ├── CHANGELOG.md                          # Keep-a-Changelog format
 └── README.md
@@ -647,6 +649,8 @@ npm run build        # TypeScript → bin/plugin.js (ESM) via Rollup
 npm run dev          # watch mode (Rollup --watch)
 npm run typecheck    # tsc --noEmit
 npm run lint         # ESLint
+npm run format       # Prettier write
+npm run format:check # Prettier check
 npm test             # vitest run (single pass)
 npm run test:watch   # vitest watch mode
 
@@ -753,9 +757,12 @@ afterEach(() => { vi.useRealTimers(); });
 
 | File | Trigger | Steps |
 |---|---|---|
-| `push.yml` | Push to `master` | typecheck → lint → test → build → verify ESM output |
-| `pr.yml` | Pull request | same + upload `com.claudedeck.streamDeckPlugin` as PR artifact |
-| `release.yml` | Push of `v*` tag | build → package → create GitHub Release with `.streamDeckPlugin` attachment |
+| `ci-quality-gate.yml` | `workflow_call` (reusable) | install → typecheck → lint → format:check → test → build → verify ESM |
+| `push.yml` | Push to `master` | calls `ci-quality-gate.yml` |
+| `pr.yml` | Pull request | calls `ci-quality-gate.yml`, then packages and uploads beta `.streamDeckPlugin` |
+| `release.yml` | Push of `v*` tag or manual dispatch | calls `ci-quality-gate.yml`, then patches all 3 version files, packages, and creates GitHub Release |
+
+All quality checks live in `ci-quality-gate.yml`. The other three workflows call it via `uses: ./.github/workflows/ci-quality-gate.yml` — never duplicate these steps.
 
 ### Release procedure
 
@@ -778,7 +785,10 @@ afterEach(() => { vi.useRealTimers(); });
 - **No macOS-only code outside `credentials.ts`.** Any OS-specific behaviour must be isolated behind `os.platform()`.
 - **`references/` is read-only.** Never modify files under `references/`. They will be deleted before release.
 - **Changelog must be updated with every functional change.** Add entries under `[Unreleased]` in `CHANGELOG.md`.
-- **ESM output only.** The compiled `bin/plugin.js` must start with `import`. Never switch Rollup output to CJS.
+- **ESM output only.** The compiled `bin/plugin.js` must start with `import`. CI verifies this.
+- **Register actions before `streamDeck.connect()`.** Actions registered after connect are silently ignored.
+- **Version bump via script.** `npm run version:bump` syncs `package.json` × 2 + `manifest.json`. Never edit manually.
+- **Format with Prettier.** Run `npm run format` before committing. CI enforces with `npm run format:check`.
 
 ### Anti-patterns to avoid
 
@@ -821,10 +831,27 @@ export class MyAction extends SingletonAction {
 ```
 
 2. Add an `Actions` entry to `manifest.json`.
-3. Register the action in `plugin.ts`.
-4. If the action needs a different label/data: extend `computeImage` in `poller.ts` to handle the new `manifestId`.
-5. Add icons: create SVG in `assets/icons/`, run `node scripts/svg-to-png.mjs`.
-6. Write tests.
+3. Register the action in `plugin.ts` before `streamDeck.connect()`.
+4. If the action needs new visual states: extend `ButtonRenderState` in `renderer.ts`.
+5. If the action needs a different label/data: extend `computeImage` in `poller.ts` to handle the new `manifestId`.
+6. Add icons: create SVG in `assets/icons/`, run `node scripts/svg-to-png.mjs`.
+7. Write tests.
+
+### Encoder / dial action (future use)
+
+```typescript
+import { action, SingletonAction, type DialRotateEvent } from '@elgato/streamdeck';
+
+@action({ UUID: 'com.claudedeck.mydial' })
+export class MyDialAction extends SingletonAction {
+  override async onDialRotate(ev: DialRotateEvent): Promise<void> {
+    const ticks = ev.payload.ticks; // positive = clockwise
+    // TODO: respond to rotation
+  }
+}
+```
+
+Add `"Controllers": ["Encoder"]` in the manifest `Actions[]` entry and register in `plugin.ts`.
 
 ### Control actions (future roadmap)
 

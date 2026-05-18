@@ -95,9 +95,10 @@ function renderUsage(label: string, percent: number): string {
   // Clamp rx so the fill rect doesn't produce a degenerate pill at small widths.
   const fillRx = Math.min(BAR_RADIUS, Math.floor(fillW / 2));
   const pctText = `${Math.round(pct)}%`;
-  const fillRect = fillW > 0
-    ? `  <rect x="${BAR_X}" y="${BAR_Y}" width="${fillW}" height="${BAR_H}" rx="${fillRx}" fill="${color}"/>\n`
-    : '';
+  const fillRect =
+    fillW > 0
+      ? `  <rect x="${BAR_X}" y="${BAR_Y}" width="${fillW}" height="${BAR_H}" rx="${fillRx}" fill="${color}"/>\n`
+      : '';
 
   return svgWrapper(
     label,
