@@ -6,6 +6,11 @@
   "engines": {
     "node": ">=20"
   },
+  "bundle": [
+    "manifest.json",
+    "bin",
+    "assets"
+  ],
   "scripts": {
     "build": "rollup -c rollup.config.mjs",
     "dev": "rollup -c rollup.config.mjs --watch",
@@ -25,6 +30,7 @@
     "@rollup/plugin-node-resolve": "^16.0.0",
     "@rollup/plugin-typescript": "^12.0.0",
     "@types/node": "^22.0.0",
+    "@vitest/coverage-v8": "^4.1.6",
     "eslint": "^9.0.0",
     "prettier": "^3.8.3",
     "rollup": "^4.0.0",

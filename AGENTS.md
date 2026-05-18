@@ -57,17 +57,18 @@ claude-deck/                              # Workspace root
 │       ├── pr.yml                        # Calls ci-quality-gate, then packages beta artifact
 │       └── release.yml                   # Calls ci-quality-gate, then packages and publishes release
 ├── scripts/
-│   ├── bump-version.mjs                  # Updates version in all 3 package.json / manifest files
-│   ├── package.mjs                       # Produces .streamDeckPlugin zip artifact
+│   ├── bump-version.mjs                  # Syncs version + auto-updates CHANGELOG
+│   ├── package.mjs                       # Produces .streamDeckPlugin zip (reads "bundle" from package.json)
 │   └── svg-to-png.mjs                    # Rasterises SVG icons to 72px + 144px PNG (uses sharp)
 ├── com.claudedeck.sdPlugin/              # Plugin bundle — the only deliverable
 │   ├── manifest.json                     # ← Plugin manifest (NOT under assets/)
-│   ├── package.json
+│   ├── package.json                      # version, "bundle" list, scripts, devDeps
 │   ├── package-lock.json
 │   ├── rollup.config.mjs
 │   ├── tsconfig.json
-│   ├── vitest.config.ts
+│   ├── vitest.config.ts                  # Coverage thresholds
 │   ├── eslint.config.js
+│   ├── .prettierignore
 │   ├── assets/
 │   │   └── icons/                        # Button icons (SVG source + PNG 1x/2x)
 │   │       ├── usage5h.svg / .png / @2x.png
@@ -90,6 +91,7 @@ claude-deck/                              # Workspace root
 │           ├── usage-api.test.ts
 │           └── poller.test.ts
 ├── package.json                          # Root: proxies build/test, adds package + version:bump
+├── .nvmrc                                 # Node 20
 ├── .prettierrc                            # Prettier config
 ├── AGENTS.md                             # This file
 ├── CHANGELOG.md                          # Keep-a-Changelog format
@@ -675,7 +677,7 @@ Version is stored in three files that must always be in sync:
 2. `com.claudedeck.sdPlugin/package.json` — `"version"`
 3. `com.claudedeck.sdPlugin/manifest.json` — `"Version"`
 
-Always use `npm run version:bump` (runs `scripts/bump-version.mjs`) to update all three at once. Never edit version numbers manually.
+Always use `npm run version:bump` (runs `scripts/bump-version.mjs`) to update all three at once. The script also auto-updates `CHANGELOG.md`: it moves any `[Unreleased]` entries under the new version header and warns if the section is empty. Never edit version numbers manually.
 
 ### Icon pipeline
 

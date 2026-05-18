@@ -3,11 +3,16 @@
   "version": "0.2.2",
   "description": "An OpenDeck / Stream Deck plugin that shows Claude Code usage stats",
   "private": true,
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build": "cd com.claudedeck.sdPlugin && npm run build",
     "dev": "cd com.claudedeck.sdPlugin && npm run dev",
     "typecheck": "cd com.claudedeck.sdPlugin && npm run typecheck",
     "lint": "cd com.claudedeck.sdPlugin && npm run lint",
+    "format": "cd com.claudedeck.sdPlugin && npm run format",
+    "format:check": "cd com.claudedeck.sdPlugin && npm run format:check",
     "test": "cd com.claudedeck.sdPlugin && npm run test",
     "package": "node scripts/package.mjs",
     "version:bump": "node scripts/bump-version.mjs"
