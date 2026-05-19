@@ -6,7 +6,13 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderButtonImage, svgToDataUrl, formatRemaining, formatResetTime, type ButtonRenderState } from '../renderer';
+import {
+  renderButtonImage,
+  svgToDataUrl,
+  formatRemaining,
+  formatResetTime,
+  type ButtonRenderState,
+} from '../renderer';
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -26,7 +32,9 @@ describe('svgToDataUrl', () => {
   it('round-trips the SVG string correctly', () => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg"><text>hello</text></svg>';
     const url = svgToDataUrl(svg);
-    const decoded = Buffer.from(url.replace('data:image/svg+xml;base64,', ''), 'base64').toString('utf-8');
+    const decoded = Buffer.from(url.replace('data:image/svg+xml;base64,', ''), 'base64').toString(
+      'utf-8',
+    );
     expect(decoded).toBe(svg);
   });
 
@@ -43,8 +51,7 @@ describe('renderButtonImage — output format', () => {
     { kind: 'loading' },
     { kind: 'error' },
     { kind: 'nodata' },
-    { kind: 'usage', percent: 42, resetsAt: null },
-    { kind: 'usage', percent: 42, resetsAt: '2026-05-12T18:00:00Z' },
+    { kind: 'usage', percent: 42 },
     { kind: 'reset', remaining: '1h 30m', resetTime: '14:30' },
   ];
 
@@ -67,61 +74,73 @@ describe('renderButtonImage — output format', () => {
 
 describe('renderButtonImage — usage state', () => {
   it('includes the percentage text', () => {
-    const svg = decodeSvg(renderButtonImage({ kind: 'usage', percent: 42, resetsAt: null }, '5h'));
+    const svg = decodeSvg(renderButtonImage({ kind: 'usage', percent: 42 }, '5h'));
     expect(svg).toContain('42%');
   });
 
   it('rounds fractional percent values', () => {
-    const svg = decodeSvg(renderButtonImage({ kind: 'usage', percent: 42.7, resetsAt: null }, '5h'));
+    const svg = decodeSvg(renderButtonImage({ kind: 'usage', percent: 42.7 }, '5h'));
     expect(svg).toContain('43%');
   });
 
   describe('colour thresholds', () => {
     it('uses green for percent = 0', () => {
-      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 0, resetsAt: null }, '5h'))).toContain('#2ecc40');
+      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 0 }, '5h'))).toContain(
+        '#2ecc40',
+      );
     });
 
     it('uses green for percent = 70 (boundary)', () => {
-      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 70, resetsAt: null }, '5h'))).toContain('#2ecc40');
+      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 70 }, '5h'))).toContain(
+        '#2ecc40',
+      );
     });
 
     it('uses amber for percent = 71 (just above green threshold)', () => {
-      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 71, resetsAt: null }, '5h'))).toContain('#ff851b');
+      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 71 }, '5h'))).toContain(
+        '#ff851b',
+      );
     });
 
     it('uses amber for percent = 90 (boundary)', () => {
-      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 90, resetsAt: null }, '5h'))).toContain('#ff851b');
+      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 90 }, '5h'))).toContain(
+        '#ff851b',
+      );
     });
 
     it('uses red for percent = 91 (just above amber threshold)', () => {
-      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 91, resetsAt: null }, '5h'))).toContain('#ff4136');
+      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 91 }, '5h'))).toContain(
+        '#ff4136',
+      );
     });
 
     it('uses red for percent = 100', () => {
-      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 100, resetsAt: null }, '5h'))).toContain('#ff4136');
+      expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 100 }, '5h'))).toContain(
+        '#ff4136',
+      );
     });
   });
 
   describe('percent clamping', () => {
     it('clamps percent above 100 to 100', () => {
-      const svg = decodeSvg(renderButtonImage({ kind: 'usage', percent: 200, resetsAt: null }, '5h'));
+      const svg = decodeSvg(renderButtonImage({ kind: 'usage', percent: 200 }, '5h'));
       expect(svg).toContain('100%');
     });
 
     it('clamps percent below 0 to 0', () => {
-      const svg = decodeSvg(renderButtonImage({ kind: 'usage', percent: -5, resetsAt: null }, '5h'));
+      const svg = decodeSvg(renderButtonImage({ kind: 'usage', percent: -5 }, '5h'));
       expect(svg).toContain('0%');
     });
   });
 
   describe('gauge bar', () => {
     it('renders only background + track rect (no fill) when percent = 0', () => {
-      const svg = decodeSvg(renderButtonImage({ kind: 'usage', percent: 0, resetsAt: null }, '5h'));
+      const svg = decodeSvg(renderButtonImage({ kind: 'usage', percent: 0 }, '5h'));
       expect(svg.match(/<rect/g)?.length).toBe(2); // bg + track
     });
 
     it('renders background + track + fill rect when percent > 0', () => {
-      const svg = decodeSvg(renderButtonImage({ kind: 'usage', percent: 50, resetsAt: null }, '5h'));
+      const svg = decodeSvg(renderButtonImage({ kind: 'usage', percent: 50 }, '5h'));
       expect(svg.match(/<rect/g)?.length).toBe(3); // bg + track + fill
     });
   });
@@ -173,8 +192,8 @@ describe('renderButtonImage — nodata state', () => {
 
 describe('renderButtonImage — label', () => {
   it('includes the label in usage state', () => {
-    expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 50, resetsAt: null }, '5h'))).toContain('5h');
-    expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 50, resetsAt: null }, '7d'))).toContain('7d');
+    expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 50 }, '5h'))).toContain('5h');
+    expect(decodeSvg(renderButtonImage({ kind: 'usage', percent: 50 }, '7d'))).toContain('7d');
   });
 
   it('includes the label in loading state', () => {
@@ -205,7 +224,7 @@ describe('renderButtonImage — XML escaping in label', () => {
     expect(svg).toContain('&quot;hi&quot;');
   });
 
-  it("escapes single quotes", () => {
+  it('escapes single quotes', () => {
     const svg = decodeSvg(renderButtonImage({ kind: 'nodata' }, "it's"));
     expect(svg).toContain('it&#39;s');
   });
@@ -215,27 +234,37 @@ describe('renderButtonImage — XML escaping in label', () => {
 
 describe('renderButtonImage — reset state', () => {
   it('renders the remaining time text', () => {
-    const svg = decodeSvg(renderButtonImage({ kind: 'reset', remaining: '1h 30m', resetTime: '14:30' }, '5h'));
+    const svg = decodeSvg(
+      renderButtonImage({ kind: 'reset', remaining: '1h 30m', resetTime: '14:30' }, '5h'),
+    );
     expect(svg).toContain('1h 30m');
   });
 
   it('renders the reset time text', () => {
-    const svg = decodeSvg(renderButtonImage({ kind: 'reset', remaining: '45m', resetTime: 'Mon 14:30' }, '7d'));
+    const svg = decodeSvg(
+      renderButtonImage({ kind: 'reset', remaining: '45m', resetTime: 'Mon 14:30' }, '7d'),
+    );
     expect(svg).toContain('Mon 14:30');
   });
 
   it('renders the "resets in" label', () => {
-    const svg = decodeSvg(renderButtonImage({ kind: 'reset', remaining: '2h 5m', resetTime: '09:00' }, '5h'));
+    const svg = decodeSvg(
+      renderButtonImage({ kind: 'reset', remaining: '2h 5m', resetTime: '09:00' }, '5h'),
+    );
     expect(svg).toContain('resets in');
   });
 
   it('uses white colour for remaining time', () => {
-    const svg = decodeSvg(renderButtonImage({ kind: 'reset', remaining: '1h 0m', resetTime: '18:00' }, '5h'));
+    const svg = decodeSvg(
+      renderButtonImage({ kind: 'reset', remaining: '1h 0m', resetTime: '18:00' }, '5h'),
+    );
     expect(svg).toContain('#ffffff');
   });
 
   it('XML-escapes remaining and resetTime strings', () => {
-    const svg = decodeSvg(renderButtonImage({ kind: 'reset', remaining: '< 1m', resetTime: 'a&b' }, '5h'));
+    const svg = decodeSvg(
+      renderButtonImage({ kind: 'reset', remaining: '< 1m', resetTime: 'a&b' }, '5h'),
+    );
     expect(svg).toContain('&lt; 1m');
     expect(svg).toContain('a&amp;b');
   });

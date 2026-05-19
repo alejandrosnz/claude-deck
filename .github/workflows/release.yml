@@ -15,8 +15,12 @@ permissions:
   contents: write
 
 jobs:
+  ci:
+    uses: ./.github/workflows/ci-quality-gate.yml
+
   release:
     name: Build & publish release
+    needs: ci
     runs-on: ubuntu-latest
 
     steps:
@@ -32,19 +36,26 @@ jobs:
             echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Patch manifest version
+      - name: Patch release version
         env:
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
         run: |
           node -e "
             const fs = require('fs');
-            const tag = process.env.RELEASE_TAG;
-            const version = tag.startsWith('v') ? tag.slice(1) : tag;
-            const manifestPath = 'com.claudedeck.sdPlugin/manifest.json';
-            const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-            manifest.Version = version;
-            fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
-            console.log('manifest.json Version =>', version);
+            const v = process.env.RELEASE_TAG.replace(/^v/, '');
+            // Patch root package.json and plugin package.json
+            ['package.json',
+             'com.claudedeck.sdPlugin/package.json'].forEach(p => {
+              const pkg = JSON.parse(fs.readFileSync(p, 'utf8'));
+              pkg.version = v;
+              fs.writeFileSync(p, JSON.stringify(pkg, null, 2) + '\n');
+            });
+            // Patch manifest.json
+            const mp = 'com.claudedeck.sdPlugin/manifest.json';
+            const m = JSON.parse(fs.readFileSync(mp, 'utf8'));
+            m.Version = v;
+            fs.writeFileSync(mp, JSON.stringify(m, null, 2) + '\n');
+            console.log('Version patched to', v);
           "
 
       - name: Setup Node.js
@@ -58,47 +69,8 @@ jobs:
         working-directory: com.claudedeck.sdPlugin
         run: npm ci
 
-      - name: Typecheck
-        working-directory: com.claudedeck.sdPlugin
-        run: npm run typecheck
-
-      - name: Build
-        working-directory: com.claudedeck.sdPlugin
-        run: npm run build
-
-      - name: Verify bundle format
-        run: |
-          # The first line of bin/plugin.js must be an ESM import statement,
-          # not a top-level require() call. A CJS bundle would start with
-          # "var require$$0 = require(...)" and crash Node.js because package.json
-          # declares "type":"module".
-          FIRST=$(head -1 com.claudedeck.sdPlugin/bin/plugin.js)
-          if echo "$FIRST" | grep -q "^import "; then
-            echo "OK: bin/plugin.js starts with ESM import"
-          else
-            echo "FAIL: bin/plugin.js does not start with an ESM import — likely CJS output"
-            echo "First line: $FIRST"
-            exit 1
-          fi
-
       - name: Package plugin bundle
-        run: |
-          PLUGIN_DIR="com.claudedeck.sdPlugin"
-          BUNDLE="claude-deck-${{ steps.version.outputs.tag }}.streamDeckPlugin"
-
-          # Collect only the files that belong in the distributable bundle.
-          # Excludes: src/, node_modules/, dev config files, lock files.
-          zip -r "$BUNDLE" "$PLUGIN_DIR" \
-            --exclude "$PLUGIN_DIR/src/*" \
-            --exclude "$PLUGIN_DIR/scripts/*" \
-            --exclude "$PLUGIN_DIR/node_modules/*" \
-            --exclude "$PLUGIN_DIR/package.json" \
-            --exclude "$PLUGIN_DIR/package-lock.json" \
-            --exclude "$PLUGIN_DIR/tsconfig.json" \
-            --exclude "$PLUGIN_DIR/rollup.config.mjs" \
-            --exclude "$PLUGIN_DIR/eslint.config.js"
-
-          echo "BUNDLE=$BUNDLE" >> "$GITHUB_ENV"
+        run: npm run package
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -106,5 +78,5 @@ jobs:
           tag_name: ${{ steps.version.outputs.tag }}
           name: "Claude Deck ${{ steps.version.outputs.tag }}"
           generate_release_notes: true
-          files: ${{ env.BUNDLE }}
+          files: claude-deck-${{ steps.version.outputs.tag }}.streamDeckPlugin
           fail_on_unmatched_files: true

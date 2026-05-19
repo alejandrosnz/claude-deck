@@ -52,21 +52,23 @@ claude-deck/                              # Workspace root
 │       └── openaction-api.md             # Full OpenAction API reference (971 lines) — READ THIS
 ├── .github/
 │   └── workflows/
-│       ├── push.yml                      # typecheck + lint + test + build on every push
-│       ├── pr.yml                        # same + beta artifact upload on PRs
-│       └── release.yml                   # build + package + GitHub Release on version tags
+│       ├── ci-quality-gate.yml           # Shared: install → typecheck → lint → format:check → test → build → verify ESM
+│       ├── push.yml                      # Calls ci-quality-gate on push to master
+│       ├── pr.yml                        # Calls ci-quality-gate, then packages beta artifact
+│       └── release.yml                   # Calls ci-quality-gate, then packages and publishes release
 ├── scripts/
-│   ├── bump-version.mjs                  # Updates version in all 3 package.json / manifest files
-│   ├── package.mjs                       # Produces .streamDeckPlugin zip artifact
+│   ├── bump-version.mjs                  # Syncs version + auto-updates CHANGELOG
+│   ├── package.mjs                       # Produces .streamDeckPlugin zip (reads "bundle" from package.json)
 │   └── svg-to-png.mjs                    # Rasterises SVG icons to 72px + 144px PNG (uses sharp)
 ├── com.claudedeck.sdPlugin/              # Plugin bundle — the only deliverable
 │   ├── manifest.json                     # ← Plugin manifest (NOT under assets/)
-│   ├── package.json
+│   ├── package.json                      # version, "bundle" list, scripts, devDeps
 │   ├── package-lock.json
 │   ├── rollup.config.mjs
 │   ├── tsconfig.json
-│   ├── vitest.config.ts
+│   ├── vitest.config.ts                  # Coverage thresholds
 │   ├── eslint.config.js
+│   ├── .prettierignore
 │   ├── assets/
 │   │   └── icons/                        # Button icons (SVG source + PNG 1x/2x)
 │   │       ├── usage5h.svg / .png / @2x.png
@@ -89,6 +91,8 @@ claude-deck/                              # Workspace root
 │           ├── usage-api.test.ts
 │           └── poller.test.ts
 ├── package.json                          # Root: proxies build/test, adds package + version:bump
+├── .nvmrc                                 # Node 20
+├── .prettierrc                            # Prettier config
 ├── AGENTS.md                             # This file
 ├── CHANGELOG.md                          # Keep-a-Changelog format
 └── README.md
@@ -647,6 +651,8 @@ npm run build        # TypeScript → bin/plugin.js (ESM) via Rollup
 npm run dev          # watch mode (Rollup --watch)
 npm run typecheck    # tsc --noEmit
 npm run lint         # ESLint
+npm run format       # Prettier write
+npm run format:check # Prettier check
 npm test             # vitest run (single pass)
 npm run test:watch   # vitest watch mode
 
@@ -671,7 +677,7 @@ Version is stored in three files that must always be in sync:
 2. `com.claudedeck.sdPlugin/package.json` — `"version"`
 3. `com.claudedeck.sdPlugin/manifest.json` — `"Version"`
 
-Always use `npm run version:bump` (runs `scripts/bump-version.mjs`) to update all three at once. Never edit version numbers manually.
+Always use `npm run version:bump` (runs `scripts/bump-version.mjs`) to update all three at once. The script also auto-updates `CHANGELOG.md`: it moves any `[Unreleased]` entries under the new version header and warns if the section is empty. Never edit version numbers manually.
 
 ### Icon pipeline
 
@@ -745,6 +751,17 @@ afterEach(() => { vi.useRealTimers(); });
 - Every new HTTP response shape or error code needs `usage-api.test.ts` coverage.
 - Run `npm test` before committing. All 133+ tests must pass.
 
+### Before committing — run the CI quality gate locally
+
+The [`ci-quality-gate.yml`](.github/workflows/ci-quality-gate.yml) runs: `install → typecheck → lint → format:check → test → build → verify ESM`. Every agent **must** ensure all these steps pass before committing any change. From the repo root:
+
+```bash
+cd com.claudedeck.sdPlugin
+npm run typecheck && npm run lint && npm run format:check && npm test && npm run build
+```
+
+This catches formatting mismatches (like `manifest.json` being written by `bump-version.mjs` with `JSON.stringify` instead of Prettier), type errors, lint violations, test failures, and broken builds before CI rejects them.
+
 ---
 
 ## 11. CI / release pipeline
@@ -753,9 +770,12 @@ afterEach(() => { vi.useRealTimers(); });
 
 | File | Trigger | Steps |
 |---|---|---|
-| `push.yml` | Push to `master` | typecheck → lint → test → build → verify ESM output |
-| `pr.yml` | Pull request | same + upload `com.claudedeck.streamDeckPlugin` as PR artifact |
-| `release.yml` | Push of `v*` tag | build → package → create GitHub Release with `.streamDeckPlugin` attachment |
+| `ci-quality-gate.yml` | `workflow_call` (reusable) | install → typecheck → lint → format:check → test → build → verify ESM |
+| `push.yml` | Push to `master` | calls `ci-quality-gate.yml` |
+| `pr.yml` | Pull request | calls `ci-quality-gate.yml`, then packages and uploads beta `.streamDeckPlugin` |
+| `release.yml` | Push of `v*` tag or manual dispatch | calls `ci-quality-gate.yml`, then patches all 3 version files, packages, and creates GitHub Release |
+
+All quality checks live in `ci-quality-gate.yml`. The other three workflows call it via `uses: ./.github/workflows/ci-quality-gate.yml` — never duplicate these steps.
 
 ### Release procedure
 
@@ -778,7 +798,11 @@ afterEach(() => { vi.useRealTimers(); });
 - **No macOS-only code outside `credentials.ts`.** Any OS-specific behaviour must be isolated behind `os.platform()`.
 - **`references/` is read-only.** Never modify files under `references/`. They will be deleted before release.
 - **Changelog must be updated with every functional change.** Add entries under `[Unreleased]` in `CHANGELOG.md`.
-- **ESM output only.** The compiled `bin/plugin.js` must start with `import`. Never switch Rollup output to CJS.
+- **ESM output only.** The compiled `bin/plugin.js` must start with `import`. CI verifies this.
+- **Register actions before `streamDeck.connect()`.** Actions registered after connect are silently ignored.
+- **Version bump via script.** `npm run version:bump` syncs `package.json` × 2 + `manifest.json`. Never edit manually.
+- **Format with Prettier.** Run `npm run format` before committing. CI enforces with `npm run format:check`.
+- **Must pass CI quality gate locally.** Before committing, run the full gate: `typecheck → lint → format:check → test → build` (see [§10](#10-testing)).
 
 ### Anti-patterns to avoid
 
@@ -821,10 +845,27 @@ export class MyAction extends SingletonAction {
 ```
 
 2. Add an `Actions` entry to `manifest.json`.
-3. Register the action in `plugin.ts`.
-4. If the action needs a different label/data: extend `computeImage` in `poller.ts` to handle the new `manifestId`.
-5. Add icons: create SVG in `assets/icons/`, run `node scripts/svg-to-png.mjs`.
-6. Write tests.
+3. Register the action in `plugin.ts` before `streamDeck.connect()`.
+4. If the action needs new visual states: extend `ButtonRenderState` in `renderer.ts`.
+5. If the action needs a different label/data: extend `computeImage` in `poller.ts` to handle the new `manifestId`.
+6. Add icons: create SVG in `assets/icons/`, run `node scripts/svg-to-png.mjs`.
+7. Write tests.
+
+### Encoder / dial action (future use)
+
+```typescript
+import { action, SingletonAction, type DialRotateEvent } from '@elgato/streamdeck';
+
+@action({ UUID: 'com.claudedeck.mydial' })
+export class MyDialAction extends SingletonAction {
+  override async onDialRotate(ev: DialRotateEvent): Promise<void> {
+    const ticks = ev.payload.ticks; // positive = clockwise
+    // TODO: respond to rotation
+  }
+}
+```
+
+Add `"Controllers": ["Encoder"]` in the manifest `Actions[]` entry and register in `plugin.ts`.
 
 ### Control actions (future roadmap)
 

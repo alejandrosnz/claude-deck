@@ -2,8 +2,19 @@
  * Usage 5h — rolling 5-hour token usage keypad button.
  */
 
-import { action, SingletonAction, type WillAppearEvent, type WillDisappearEvent, type KeyDownEvent } from '@elgato/streamdeck';
-import { registerButton, unregisterButton, toggleResetInfoForButton, type KeyActionLike } from '../poller';
+import {
+  action,
+  SingletonAction,
+  type WillAppearEvent,
+  type WillDisappearEvent,
+  type KeyDownEvent,
+} from '@elgato/streamdeck';
+import {
+  registerButton,
+  unregisterButton,
+  toggleResetInfoForButton,
+  type KeyActionLike,
+} from '../poller';
 import { logger } from '../log';
 
 @action({ UUID: 'com.claudedeck.usage5h' })

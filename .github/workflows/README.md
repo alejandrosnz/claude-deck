@@ -1,22 +1,25 @@
 # GitHub Actions Workflows
 
-This directory contains three workflows that cover the full development lifecycle of the plugin.
+This directory contains four workflow files that cover the full development lifecycle of the plugin.
 
 ---
 
-## `pr.yml` — Pull Request
+## `ci-quality-gate.yml` — Shared quality gate
 
-**Trigger:** any pull request targeting any branch.
+**Trigger:** `workflow_call` (called by `push.yml`, `pr.yml`, and `release.yml`).
 
 **Steps:**
-1. Typecheck (`tsc --noEmit`)
-2. Lint (ESLint)
-3. Test (Vitest)
-4. Patch the root `package.json` version to `X.Y.Z-beta<PR number>`
-5. Package the plugin bundle (`npm run package`) — produces a `.streamDeckPlugin` zip
-6. Upload the zip as a workflow artifact (retained for 14 days)
+1. Checkout
+2. Setup Node.js 20
+3. `npm ci`
+4. Typecheck (`tsc --noEmit`)
+5. Lint (ESLint)
+6. Format check (Prettier)
+7. Test (Vitest)
+8. Build (`npm run build`) — compiles `plugin.ts` → `bin/plugin.js` via Rollup
+9. Verify ESM output — asserts `bin/plugin.js` starts with `import` (not a CJS bundle)
 
-The beta artifact lets reviewers install and test the exact build from the PR directly on hardware, without having to clone and build locally.
+This is the single source of truth for CI quality checks. Never duplicate these steps in other workflows — always call this file.
 
 ---
 
@@ -24,13 +27,21 @@ The beta artifact lets reviewers install and test the exact build from the PR di
 
 **Trigger:** every push to the `master` branch.
 
-**Steps:**
-1. Typecheck
-2. Lint
-3. Test
-4. Build (`npm run build`) — compiles `plugin.ts` → `bin/plugin.js` via Rollup
+**Steps:** calls `ci-quality-gate.yml`.
 
-No artifact is produced. This workflow acts as a sanity check that `master` always compiles cleanly after a merge.
+No artifact is produced. Acts as a sanity check that `master` always compiles cleanly after a merge.
+
+---
+
+## `pr.yml` — Pull Request
+
+**Trigger:** any pull request targeting any branch.
+
+**Jobs:**
+1. `ci` — calls `ci-quality-gate.yml`
+2. `beta` (runs after `ci`) — patches root `package.json` version to `X.Y.Z-beta<PR number>`, packages the plugin bundle via `npm run package`, uploads the `.streamDeckPlugin` zip as a workflow artifact (retained for 14 days)
+
+The beta artifact lets reviewers install and test the exact build from the PR directly on hardware, without having to clone and build locally.
 
 ---
 
@@ -40,15 +51,16 @@ No artifact is produced. This workflow acts as a sanity check that `master` alwa
 - Push of a version tag matching `v*.*.*` (e.g. `v1.2.3`)
 - Manual dispatch via the GitHub Actions UI (input: the version tag to release)
 
-**Steps:**
-1. Resolve the version tag (from the git ref or the manual input)
-2. Patch `manifest.json` → `Version` field with the resolved version (strips the leading `v`)
-3. Typecheck
-4. Build
-5. Package the distributable bundle — includes only runtime files, excludes `src/`, `node_modules/`, config and lock files
-6. Create a GitHub Release with auto-generated release notes and attach the `.streamDeckPlugin` bundle as a release asset
+**Jobs:**
+1. `ci` — calls `ci-quality-gate.yml`
+2. `release` (runs after `ci`):
+   - Resolve version tag (from git ref or manual input)
+   - Patch all three version files: root `package.json`, plugin `package.json`, `manifest.json`
+   - `npm ci`
+   - Package bundle via `npm run package`
+   - Create GitHub Release with auto-generated notes and the `.streamDeckPlugin` bundle attached
 
-This is the only workflow that publishes a production artifact. The release requires `contents: write` permission to create the GitHub Release.
+This is the only workflow that publishes a production artifact. Requires `contents: write` permission.
 
 ---
 
@@ -56,6 +68,7 @@ This is the only workflow that publishes a production artifact. The release requ
 
 | Workflow | Trigger | Artifact |
 |---|---|---|
-| `pr.yml` | Pull request | Beta `.streamDeckPlugin` (14-day artifact) |
+| `ci-quality-gate.yml` | `workflow_call` only | None (reusable) |
 | `push.yml` | Push to `master` | None |
+| `pr.yml` | Pull request | Beta `.streamDeckPlugin` (14-day artifact) |
 | `release.yml` | Version tag / manual dispatch | Release `.streamDeckPlugin` (GitHub Release asset) |

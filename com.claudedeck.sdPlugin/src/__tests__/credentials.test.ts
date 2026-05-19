@@ -114,9 +114,7 @@ describe('readCredentials — file-based', () => {
     vi.mocked(existsSync).mockReturnValue(true);
     vi.mocked(readFileSync)
       .mockReturnValueOnce('invalid json') // first file: parse error → null creds
-      .mockReturnValueOnce(
-        JSON.stringify({ claudeAiOauth: { accessToken: 'second-file-token' } }),
-      );
+      .mockReturnValueOnce(JSON.stringify({ claudeAiOauth: { accessToken: 'second-file-token' } }));
     const result = await readCredentials();
     expect(result?.accessToken).toBe('second-file-token');
   });
@@ -130,10 +128,10 @@ describe('readCredentials — file-based', () => {
   it('skips files that throw on readFileSync and tries the next', async () => {
     vi.mocked(existsSync).mockReturnValue(true);
     vi.mocked(readFileSync)
-      .mockImplementationOnce(() => { throw new Error('EACCES: permission denied'); })
-      .mockReturnValueOnce(
-        JSON.stringify({ claudeAiOauth: { accessToken: 'fallback-token' } }),
-      );
+      .mockImplementationOnce(() => {
+        throw new Error('EACCES: permission denied');
+      })
+      .mockReturnValueOnce(JSON.stringify({ claudeAiOauth: { accessToken: 'fallback-token' } }));
     const result = await readCredentials();
     expect(result?.accessToken).toBe('fallback-token');
   });

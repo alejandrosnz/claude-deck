@@ -5,7 +5,7 @@
  * - Linux / Windows: reads from candidate file paths (first match wins)
  */
 
-import { readFileSync, existsSync } from 'fs';
+import { readFileSync } from 'fs';
 import { join } from 'path';
 import { homedir, platform } from 'os';
 import { execSync } from 'child_process';
@@ -33,8 +33,8 @@ const KEYCHAIN_SERVICE = 'Claude Code-credentials';
 function candidatePaths(): string[] {
   const home = homedir();
   return [
-    join(home, '.claude', '.credentials.json'),       // most common
-    join(home, '.claude', 'credentials.json'),         // without leading dot
+    join(home, '.claude', '.credentials.json'), // most common
+    join(home, '.claude', 'credentials.json'), // without leading dot
     join(home, '.config', 'claude', 'credentials.json'), // XDG config dir
     join(home, '.config', 'claude', '.credentials.json'),
   ];
@@ -55,10 +55,10 @@ export async function readCredentials(): Promise<OAuthCredentials | null> {
 
 function readFromKeychain(): OAuthCredentials | null {
   try {
-    const raw = execSync(
-      `security find-generic-password -s "${KEYCHAIN_SERVICE}" -w`,
-      { encoding: 'utf-8', timeout: 5_000 },
-    ).trim();
+    const raw = execSync(`security find-generic-password -s "${KEYCHAIN_SERVICE}" -w`, {
+      encoding: 'utf-8',
+      timeout: 5_000,
+    }).trim();
     return parseCredentialsJson(raw);
   } catch {
     return null;
@@ -66,8 +66,8 @@ function readFromKeychain(): OAuthCredentials | null {
 }
 
 function readFromFile(): OAuthCredentials | null {
-  for (const filePath of candidatePaths()) {
-    if (!existsSync(filePath)) continue;
+  const paths = candidatePaths();
+  for (const filePath of paths) {
     try {
       const raw = readFileSync(filePath, 'utf-8');
       const creds = parseCredentialsJson(raw);
@@ -75,13 +75,11 @@ function readFromFile(): OAuthCredentials | null {
         logger.info(`[claude-deck] Credentials loaded from ${filePath}`);
         return creds;
       }
-    } catch (err) {
-      logger.warn(`[claude-deck] Failed to read ${filePath}: ${err}`);
+    } catch {
+      // File doesn't exist or is unreadable — try the next candidate path.
     }
   }
-  logger.warn(
-    `[claude-deck] No credentials file found. Tried: ${candidatePaths().join(', ')}`,
-  );
+  logger.warn(`[claude-deck] No credentials file found. Tried: ${paths.join(', ')}`);
   return null;
 }
 
