@@ -2,7 +2,7 @@
   "Name": "Claude Deck",
   "UUID": "com.claudedeck",
   "Author": "Claude Deck",
-  "Version": "0.3.0",
+  "Version": "0.3.1",
   "SDKVersion": 2,
   "Icon": "assets/icons/usage5h",
   "Category": "Claude Deck",
@@ -29,7 +29,9 @@
       "UUID": "com.claudedeck.usage5h",
       "Name": "Usage 5h",
       "Icon": "assets/icons/usage5h",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "States": [
         {
           "Image": "assets/icons/usage5h",
@@ -41,7 +43,9 @@
       "UUID": "com.claudedeck.usage7d",
       "Name": "Usage 7d",
       "Icon": "assets/icons/usage7d",
-      "Controllers": ["Keypad"],
+      "Controllers": [
+        "Keypad"
+      ],
       "States": [
         {
           "Image": "assets/icons/usage7d",
