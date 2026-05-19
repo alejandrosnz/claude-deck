@@ -751,6 +751,17 @@ afterEach(() => { vi.useRealTimers(); });
 - Every new HTTP response shape or error code needs `usage-api.test.ts` coverage.
 - Run `npm test` before committing. All 133+ tests must pass.
 
+### Before committing — run the CI quality gate locally
+
+The [`ci-quality-gate.yml`](.github/workflows/ci-quality-gate.yml) runs: `install → typecheck → lint → format:check → test → build → verify ESM`. Every agent **must** ensure all these steps pass before committing any change. From the repo root:
+
+```bash
+cd com.claudedeck.sdPlugin
+npm run typecheck && npm run lint && npm run format:check && npm test && npm run build
+```
+
+This catches formatting mismatches (like `manifest.json` being written by `bump-version.mjs` with `JSON.stringify` instead of Prettier), type errors, lint violations, test failures, and broken builds before CI rejects them.
+
 ---
 
 ## 11. CI / release pipeline
@@ -791,6 +802,7 @@ All quality checks live in `ci-quality-gate.yml`. The other three workflows call
 - **Register actions before `streamDeck.connect()`.** Actions registered after connect are silently ignored.
 - **Version bump via script.** `npm run version:bump` syncs `package.json` × 2 + `manifest.json`. Never edit manually.
 - **Format with Prettier.** Run `npm run format` before committing. CI enforces with `npm run format:check`.
+- **Must pass CI quality gate locally.** Before committing, run the full gate: `typecheck → lint → format:check → test → build` (see [§10](#10-testing)).
 
 ### Anti-patterns to avoid
 
