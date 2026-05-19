@@ -47,8 +47,10 @@ Key facts for any agent working on this codebase:
 
 ```
 claude-deck/                              # Workspace root
-├── .agents/
-│   └── doc/
+├── docs/
+│   ├── images/
+│   │   └── cover_image.png               # Project cover image
+│   └── api/
 │       └── openaction-api.md             # Full OpenAction API reference (971 lines) — READ THIS
 ├── .github/
 │   └── workflows/
@@ -898,7 +900,7 @@ When adding **Accept**, **Change Mode**, or **Stop** actions:
 
 | Resource | What it contains |
 |---|---|
-| `.agents/doc/openaction-api.md` | Complete OpenAction API specification (971 lines). Read this for: plugin structure, actions/instances/contexts, manifest schema, registration process, all clientbound/serverbound WebSocket events, settings management, and state handling. |
+| `docs/api/openaction-api.md` | Complete OpenAction API specification (971 lines). Read this for: plugin structure, actions/instances/contexts, manifest schema, registration process, all clientbound/serverbound WebSocket events, settings management, and state handling. |
 | [OpenDeck](https://github.com/nekename/OpenDeck) | OpenDeck source (Tauri/Rust + SvelteKit). Read `src-tauri/src/plugins/` to understand how plugins are spawned and how WebSocket messages are routed. |
 | [AgentDeck](https://github.com/puritysb/AgentDeck) | Closest existing project to this one. Read `bridge/src/usage-api.ts` for usage API implementation, and `plugin/src/actions/iterm-dial.ts` for button rendering patterns. **Note:** AgentDeck is macOS-only — ignore its Keychain and `security` CLI code when targeting Linux/Windows. |
 | [Elgato Stream Deck SDK docs](https://docs.elgato.com/sdk) | Official SDK documentation for the `@elgato/streamdeck` v2 package. |

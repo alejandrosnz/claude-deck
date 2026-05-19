@@ -2,6 +2,8 @@
 
 An OpenDeck / Stream Deck plugin that shows Claude Code usage stats on your control surface and (in the future) lets you control Claude Code directly from hardware buttons.
 
+![Claude Deck Cover](docs/images/cover_image.png)
+
 > Compatible with **OpenDeck** (Windows, Linux, macOS) and the official **Elgato Stream Deck** software.
 
 ---
