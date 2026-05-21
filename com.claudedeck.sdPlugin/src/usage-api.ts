@@ -190,6 +190,8 @@ async function doFetch(): Promise<UsageData | null> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await res.json()) as Record<string, any>;
 
+    logger.info(`[claude-deck] raw body: ${JSON.stringify(body)}`);
+
     const hasRateLimitData = body.five_hour != null || body.seven_day != null;
     let fiveHourPercent = parseUtilization(body.five_hour);
     let sevenDayPercent = parseUtilization(body.seven_day);
