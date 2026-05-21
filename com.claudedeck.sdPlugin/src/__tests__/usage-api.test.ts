@@ -62,8 +62,8 @@ function errorResponse(status: number, retryAfter?: string): Response {
 }
 
 const TYPICAL_BODY = {
-  five_hour: { utilization: 0.42, resets_at: '2099-01-01T18:00:00Z' },
-  seven_day: { utilization: 0.15, resets_at: '2099-01-08T00:00:00Z' },
+  five_hour: { utilization: 42, resets_at: '2099-01-01T18:00:00Z' },
+  seven_day: { utilization: 15, resets_at: '2099-01-08T00:00:00Z' },
 };
 
 beforeEach(() => {
@@ -131,35 +131,37 @@ describe('parseResetsAt', () => {
 // ── fetchUsage — happy path ───────────────────────────────────────────────────
 
 describe('fetchUsage — happy path', () => {
-  it('normalises 0–1 utilization values to 0–100', async () => {
+  it('passes through utilization values as-is (API returns percentages directly)', async () => {
     const data = await fetchUsage();
-    expect(data?.fiveHourPercent).toBeCloseTo(42);
-    expect(data?.sevenDayPercent).toBeCloseTo(15);
+    expect(data?.fiveHourPercent).toBe(42);
+    expect(data?.sevenDayPercent).toBe(15);
   });
 
-  it('does not double-normalise values already above 1', async () => {
-    mockFetch.mockResolvedValueOnce(
-      okResponse({ five_hour: { utilization: 85 }, seven_day: { utilization: 30 } }),
-    );
-    const data = await fetchUsage();
-    expect(data?.fiveHourPercent).toBe(85);
-    expect(data?.sevenDayPercent).toBe(30);
-  });
-
-  it('nulls out fiveHourPercent when the 5h block has already reset (resets_at in past)', async () => {
-    const pastTs = new Date(Date.now() - 60_000).toISOString(); // 1 minute ago
-    const futureTs = new Date(Date.now() + 3_600_000).toISOString(); // 1 hour ahead
+  it('handles integer percentage values like the real API (e.g. utilization: 1 → 1%)', async () => {
     mockFetch.mockResolvedValueOnce(
       okResponse({
-        five_hour: { utilization: 1.0, resets_at: pastTs },
-        seven_day: { utilization: 0.42, resets_at: futureTs },
+        five_hour: { utilization: 1, resets_at: '2099-01-01T18:00:00Z' },
+        seven_day: { utilization: 8, resets_at: '2099-01-08T00:00:00Z' },
       }),
     );
     const data = await fetchUsage();
-    // 5h block already reset — stale utilization must be cleared
+    // utilization:1 must be 1%, NOT 100%
+    expect(data?.fiveHourPercent).toBe(1);
+    expect(data?.sevenDayPercent).toBe(8);
+  });
+
+  it('nulls out fiveHourPercent when the 5h block has already reset (resets_at in past)', async () => {
+    const pastTs = new Date(Date.now() - 60_000).toISOString();
+    const futureTs = new Date(Date.now() + 3_600_000).toISOString();
+    mockFetch.mockResolvedValueOnce(
+      okResponse({
+        five_hour: { utilization: 100, resets_at: pastTs },
+        seven_day: { utilization: 42, resets_at: futureTs },
+      }),
+    );
+    const data = await fetchUsage();
     expect(data?.fiveHourPercent).toBeNull();
-    // 7d block is still active — should be normalised normally
-    expect(data?.sevenDayPercent).toBeCloseTo(42);
+    expect(data?.sevenDayPercent).toBe(42);
   });
 
   it('nulls out sevenDayPercent when the 7d block has already reset (resets_at in past)', async () => {
@@ -167,12 +169,12 @@ describe('fetchUsage — happy path', () => {
     const pastTs = new Date(Date.now() - 60_000).toISOString();
     mockFetch.mockResolvedValueOnce(
       okResponse({
-        five_hour: { utilization: 0.3, resets_at: futureTs },
-        seven_day: { utilization: 0.9, resets_at: pastTs },
+        five_hour: { utilization: 30, resets_at: futureTs },
+        seven_day: { utilization: 90, resets_at: pastTs },
       }),
     );
     const data = await fetchUsage();
-    expect(data?.fiveHourPercent).toBeCloseTo(30);
+    expect(data?.fiveHourPercent).toBe(30);
     expect(data?.sevenDayPercent).toBeNull();
   });
 
@@ -194,14 +196,14 @@ describe('fetchUsage — happy path', () => {
   it('tolerates alternative field names (resetsAt, percentage)', async () => {
     mockFetch.mockResolvedValueOnce(
       okResponse({
-        five_hour: { percentage: 0.55, resetsAt: '2026-06-01T00:00:00Z' },
-        seven_day: { percent: 0.2, reset_at: '2026-06-08T00:00:00Z' },
+        five_hour: { percentage: 55, resetsAt: '2026-06-01T00:00:00Z' },
+        seven_day: { percent: 20, reset_at: '2026-06-08T00:00:00Z' },
       }),
     );
     const data = await fetchUsage();
-    expect(data?.fiveHourPercent).toBeCloseTo(55);
+    expect(data?.fiveHourPercent).toBe(55);
     expect(data?.fiveHourResetsAt).toBe('2026-06-01T00:00:00Z');
-    expect(data?.sevenDayPercent).toBeCloseTo(20);
+    expect(data?.sevenDayPercent).toBe(20);
     expect(data?.sevenDayResetsAt).toBe('2026-06-08T00:00:00Z');
   });
 
@@ -281,17 +283,14 @@ describe('fetchUsage — caching', () => {
 
   it('bypasses TTL cache when a cached block has already reset (resets_at in past)', async () => {
     const pastTs = new Date(Date.now() - 60_000).toISOString();
-    // First fetch: data has resets_at in the past
     mockFetch.mockResolvedValueOnce(
       okResponse({
-        five_hour: { utilization: 1.0, resets_at: pastTs },
-        seven_day: { utilization: 0.5, resets_at: pastTs },
+        five_hour: { utilization: 100, resets_at: pastTs },
+        seven_day: { utilization: 50, resets_at: pastTs },
       }),
     );
     await fetchUsage();
 
-    // Second fetch — cache is still within TTL, but the block reset
-    // means the cache should be bypassed for fresh data
     mockFetch.mockResolvedValueOnce(okResponse(TYPICAL_BODY));
     await fetchUsage();
 
@@ -302,8 +301,8 @@ describe('fetchUsage — caching', () => {
     const futureTs = new Date(Date.now() + 3_600_000).toISOString();
     mockFetch.mockResolvedValueOnce(
       okResponse({
-        five_hour: { utilization: 0.5, resets_at: futureTs },
-        seven_day: { utilization: 0.2, resets_at: futureTs },
+        five_hour: { utilization: 50, resets_at: futureTs },
+        seven_day: { utilization: 20, resets_at: futureTs },
       }),
     );
     await fetchUsage();

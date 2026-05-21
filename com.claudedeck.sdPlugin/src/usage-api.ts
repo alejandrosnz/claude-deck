@@ -190,18 +190,12 @@ async function doFetch(): Promise<UsageData | null> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = (await res.json()) as Record<string, any>;
 
-    logger.info(`[claude-deck] raw body: ${JSON.stringify(body)}`);
-
     const hasRateLimitData = body.five_hour != null || body.seven_day != null;
-    let fiveHourPercent = parseUtilization(body.five_hour);
-    let sevenDayPercent = parseUtilization(body.seven_day);
+    const fiveHourPercent = parseUtilization(body.five_hour);
+    const sevenDayPercent = parseUtilization(body.seven_day);
 
-    // API returns 0.0–1.0 fractions; normalise to 0–100.
-    // Values ≥ 2.0 are assumed to already be in percentage form (e.g. 85 → 85%).
-    // Values < 2.0 are treated as fractions, including slightly-over-limit values
-    // like 1.05 (→ 105%), which the renderer clamps to 100 for display.
-    if (fiveHourPercent !== null && fiveHourPercent < 2.0) fiveHourPercent *= 100;
-    if (sevenDayPercent !== null && sevenDayPercent < 2.0) sevenDayPercent *= 100;
+    // The API returns utilization already in percentage form (0–100 integers,
+    // e.g. { "utilization": 8 } means 8%).  No multiplication needed.
 
     const result: UsageData = {
       fiveHourPercent,

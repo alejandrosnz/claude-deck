@@ -10,9 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- **100% displayed at the start of a new usage block** (`usage-api.ts`): when a 5-hour (or 7-day) block reset while the plugin had fresh cached data, the stale utilization value from the *previous* block (e.g. `1.0` → 100%) was served until the 120 s TTL expired. Two changes fix this:
-  1. `fetchUsage()` now bypasses the TTL cache whenever any `resets_at` timestamp in the cached data has already passed, so a new API call is made immediately after a block resets.
-  2. `doFetch()` nulls out the utilization for any block whose `resets_at` is in the past in the *API response itself*, so the button shows `–%` (no-data) instead of the old block's value while waiting for the API to serve fresh data for the new block.
+- **100% displayed at the start of a new usage block** (`usage-api.ts`): the API returns `utilization` already in percentage form (e.g. `{ "utilization": 8 }` means 8%), but the plugin was treating values `< 2.0` as fractions and multiplying by 100, so `utilization: 1` (1%) became 100%. Removed the `× 100` normalisation entirely — values are now passed through as-is.
+- **Stale cache served after block reset** (`usage-api.ts`): when a 5-hour or 7-day block resets while the cache is still valid, the previous block's utilization could be served for up to 120 s. Two guards added: (1) `fetchUsage()` bypasses the TTL cache when any `resets_at` in the cached data is in the past; (2) `doFetch()` nulls out utilization for any block whose `resets_at` is already past in the API response, showing `–%` until fresh data arrives.
 
 ---
 
