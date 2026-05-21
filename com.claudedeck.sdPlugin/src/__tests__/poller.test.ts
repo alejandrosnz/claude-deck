@@ -44,7 +44,7 @@ import {
   type KeyActionLike,
 } from '../poller';
 import { renderButtonImage, formatRemaining, formatResetTime } from '../renderer';
-import { fetchUsage } from '../usage-api';
+import { fetchUsage, invalidateCache } from '../usage-api';
 import streamDeck from '@elgato/streamdeck';
 import type { UsageData } from '../usage-api';
 
@@ -374,5 +374,39 @@ describe('toggleResetInfoForButton', () => {
     // 10 s revert is usage.
     const calls = mockSetImage.mock.calls.map((c) => c[0] as string);
     expect(calls[0]).toBe('img:usage:5h'); // 10 s auto-revert fires first
+  });
+
+  it('invalidates cache and triggers a background refresh on first press', async () => {
+    registerButton('btn1', 'com.claudedeck.usage5h', {
+      setImage: mockSetImage as unknown as KeyActionLike['setImage'],
+    });
+    await flushPromises();
+
+    vi.mocked(invalidateCache).mockClear();
+    vi.mocked(fetchUsage).mockClear();
+
+    toggleResetInfoForButton('btn1'); // first press
+    await flushPromises();
+
+    expect(invalidateCache).toHaveBeenCalledTimes(1);
+    expect(fetchUsage).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not invalidate cache on second press', async () => {
+    registerButton('btn1', 'com.claudedeck.usage5h', {
+      setImage: mockSetImage as unknown as KeyActionLike['setImage'],
+    });
+    await flushPromises();
+
+    toggleResetInfoForButton('btn1'); // first press → reset info + refresh
+    await flushPromises();
+
+    vi.mocked(invalidateCache).mockClear();
+    vi.mocked(fetchUsage).mockClear();
+
+    toggleResetInfoForButton('btn1'); // second press → revert only
+    await flushPromises();
+
+    expect(invalidateCache).not.toHaveBeenCalled();
   });
 });

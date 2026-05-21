@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Button press triggers background usage refresh** (`poller.ts`): pressing a button now invalidates the API cache and fires an immediate poll in the background, so usage data is always fresh when the reset-info overlay auto-reverts after 10 s. The second press still reverts immediately without an extra fetch.
+
 ### Fixed
 - **100% displayed at the start of a new usage block** (`usage-api.ts`): the API returns `utilization` already in percentage form (e.g. `{ "utilization": 8 }` means 8%), but the plugin was treating values `< 2.0` as fractions and multiplying by 100, so `utilization: 1` (1%) became 100%. Removed the `× 100` normalisation entirely — values are now passed through as-is.
 - **Stale cache served after block reset** (`usage-api.ts`): when a 5-hour or 7-day block resets while the cache is still valid, the previous block's utilization could be served for up to 120 s. Two guards added: (1) `fetchUsage()` bypasses the TTL cache when any `resets_at` in the cached data is in the past; (2) `doFetch()` nulls out utilization for any block whose `resets_at` is already past in the API response, showing `–%` until fresh data arrives.
