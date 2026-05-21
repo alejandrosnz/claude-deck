@@ -183,7 +183,7 @@ export function formatRemaining(resetsAt: string): string {
   if (hours < 1) return `${mins}m`;
   const days = Math.floor(hours / 24);
   const remHours = hours % 24;
-  if (days < 1) return `${hours}h ${mins}`;
+  if (days < 1) return `${hours}h ${mins}m`;
   return `${days}d ${remHours}h`;
 }
 

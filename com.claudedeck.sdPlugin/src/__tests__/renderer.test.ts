@@ -299,12 +299,12 @@ describe('formatRemaining', () => {
     expect(formatRemaining('2026-05-12T10:45:00Z')).toBe('45m');
   });
 
-  it('returns hours and minutes (no M suffix) when less than 1 day remains', () => {
-    expect(formatRemaining('2026-05-12T11:30:00Z')).toBe('1h 30');
+  it('returns hours and minutes when less than 1 day remains', () => {
+    expect(formatRemaining('2026-05-12T11:30:00Z')).toBe('1h 30m');
   });
 
-  it('returns hours and 0 minutes (no M suffix)', () => {
-    expect(formatRemaining('2026-05-12T12:00:00Z')).toBe('2h 0');
+  it('returns hours and 0 minutes correctly', () => {
+    expect(formatRemaining('2026-05-12T12:00:00Z')).toBe('2h 0m');
   });
 
   it('returns days and hours when 1+ days remain', () => {
