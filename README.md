@@ -6,6 +6,8 @@ An OpenDeck / Stream Deck plugin that shows Claude Code usage stats on your cont
 
 > Compatible with **OpenDeck** (Windows, Linux, macOS) and the official **Elgato Stream Deck** software.
 
+[![Latest Release](https://img.shields.io/github/v/release/alejandrosnz/claude-deck)](https://github.com/alejandrosnz/claude-deck/releases/latest)
+
 ---
 
 ## What it does
@@ -46,12 +48,11 @@ The plugin is written as a **Node.js plugin** using the standard Stream Deck SDK
 ### Prerequisites
 
 - [OpenDeck](https://github.com/nekename/OpenDeck) installed, **or** the Elgato Stream Deck software (≥ 6.7)
-- Node.js ≥ 20 (required by OpenDeck for Node.js plugins, or bundled by Stream Deck)
 - Claude Code CLI installed and logged in (`claude login`)
 
 ### From GitHub Releases (recommended)
 
-1. Go to the [Releases page](../../releases/latest) and download `claude-deck-<version>.streamDeckPlugin`.
+1. Go to the [Releases page](https://github.com/alejandrosnz/claude-deck/releases/latest) and download the `.streamDeckPlugin` file for the latest version.
 
 2. Install the plugin:
 
