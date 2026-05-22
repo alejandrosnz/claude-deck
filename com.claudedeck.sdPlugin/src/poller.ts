@@ -13,7 +13,7 @@
  */
 
 import { logger } from './log';
-import { fetchUsage, type UsageData } from './usage-api';
+import { fetchUsage, invalidateCache, type UsageData } from './usage-api';
 import {
   renderButtonImage,
   formatRemaining,
@@ -183,9 +183,12 @@ export function toggleResetInfoForButton(id: string): void {
     clearButtonResetTimer(btn);
     void setButtonImage(btn, computeImage(btn.manifestId, lastData));
   } else {
-    // First press → show reset info and start auto-revert timer.
+    // First press → show reset info, start auto-revert timer, and trigger a
+    // background refresh so usage data is fresh when the overlay is dismissed.
     btn.showingResetInfo = true;
     void setButtonImage(btn, computeResetImage(btn.manifestId, lastData));
+    invalidateCache();
+    void poll();
     btn.resetTimer = setTimeout(() => {
       btn.showingResetInfo = false;
       btn.resetTimer = null;

@@ -57,16 +57,22 @@ let pendingFetch: Promise<UsageData | null> | null = null;
  * Never throws — returns null (or stale cache) on any error.
  */
 export async function fetchUsage(): Promise<UsageData | null> {
-  // Return from cache if still fresh.
+  // Return from cache if still fresh AND no block has reset since the last fetch.
+  // If a resets_at timestamp has passed, the cached utilization is for the old
+  // block — bypass the cache so we pick up the new block's (near-zero) data.
   const age = Date.now() - cacheTimestamp;
   if (cachedData && age < CACHE_TTL_MS) {
-    logger.info(`[claude-deck] fetchUsage — cache hit (age=${Math.round(age / 1_000)}s)`);
-    return cachedData;
+    if (!isDataStale(cachedData)) {
+      logger.info(`[claude-deck] fetchUsage — cache hit (age=${Math.round(age / 1_000)}s)`);
+      return cachedData;
+    }
+    logger.info('[claude-deck] fetchUsage — block has reset, bypassing TTL cache');
   }
 
-  // Apply backoff if we have stale cache and are in a failure streak.
+  // Apply backoff if we have stale cache and are in a failure streak
+  // (but not when a block reset was detected — we want fresh data then).
   const backoff = getBackoffMs();
-  if (backoff > 0 && cachedData && age < backoff) {
+  if (backoff > 0 && cachedData && age < backoff && !isDataStale(cachedData)) {
     logger.info(
       `[claude-deck] fetchUsage — backoff (failures=${consecutiveFailures} wait=${backoff / 1_000}s)`,
     );
@@ -105,6 +111,20 @@ export function _resetStateForTesting(): void {
 function getBackoffMs(): number {
   if (consecutiveFailures <= 0) return 0;
   return BACKOFF_INTERVALS_MS[Math.min(consecutiveFailures - 1, BACKOFF_INTERVALS_MS.length - 1)];
+}
+
+/**
+ * Returns true when any usage block in `data` has already reset
+ * (its resets_at timestamp is in the past).  In that case the cached
+ * utilization values describe the OLD block and should not be served.
+ */
+function isDataStale(data: UsageData): boolean {
+  const now = Date.now();
+  if (data.fiveHourResetsAt !== null && new Date(data.fiveHourResetsAt).getTime() < now)
+    return true;
+  if (data.sevenDayResetsAt !== null && new Date(data.sevenDayResetsAt).getTime() < now)
+    return true;
+  return false;
 }
 
 async function doFetch(): Promise<UsageData | null> {
@@ -171,15 +191,11 @@ async function doFetch(): Promise<UsageData | null> {
     const body = (await res.json()) as Record<string, any>;
 
     const hasRateLimitData = body.five_hour != null || body.seven_day != null;
-    let fiveHourPercent = parseUtilization(body.five_hour);
-    let sevenDayPercent = parseUtilization(body.seven_day);
+    const fiveHourPercent = parseUtilization(body.five_hour);
+    const sevenDayPercent = parseUtilization(body.seven_day);
 
-    // API returns 0.0–1.0 fractions; normalise to 0–100.
-    // Values ≥ 2.0 are assumed to already be in percentage form (e.g. 85 → 85%).
-    // Values < 2.0 are treated as fractions, including slightly-over-limit values
-    // like 1.05 (→ 105%), which the renderer clamps to 100 for display.
-    if (fiveHourPercent !== null && fiveHourPercent < 2.0) fiveHourPercent *= 100;
-    if (sevenDayPercent !== null && sevenDayPercent < 2.0) sevenDayPercent *= 100;
+    // The API returns utilization already in percentage form (0–100 integers,
+    // e.g. { "utilization": 8 } means 8%).  No multiplication needed.
 
     const result: UsageData = {
       fiveHourPercent,
@@ -188,6 +204,20 @@ async function doFetch(): Promise<UsageData | null> {
       sevenDayResetsAt: parseResetsAt(body.seven_day),
       inferredBillingType: hasRateLimitData ? 'subscription' : 'api',
     };
+
+    // If the API is still serving data whose resets_at has already passed, the
+    // utilization reflects the OLD block.  Null it out so the button shows the
+    // nodata state (–%) instead of the previous block's high value.  Fresh data
+    // (with an updated resets_at) will arrive on the next poll.
+    const nowMs = Date.now();
+    if (result.fiveHourResetsAt !== null && new Date(result.fiveHourResetsAt).getTime() < nowMs) {
+      logger.info('[claude-deck] 5h block has already reset — clearing stale utilization');
+      result.fiveHourPercent = null;
+    }
+    if (result.sevenDayResetsAt !== null && new Date(result.sevenDayResetsAt).getTime() < nowMs) {
+      logger.info('[claude-deck] 7d block has already reset — clearing stale utilization');
+      result.sevenDayPercent = null;
+    }
 
     logger.info(
       `[claude-deck] 5h=${result.fiveHourPercent?.toFixed(1) ?? 'null'}%  7d=${result.sevenDayPercent?.toFixed(1) ?? 'null'}%`,
