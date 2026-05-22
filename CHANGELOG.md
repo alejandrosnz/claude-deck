@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [0.3.2] - 2026-05-22
+
 ### Added
 - **Button press triggers background usage refresh** (`poller.ts`): pressing a button now invalidates the API cache and fires an immediate poll in the background, so usage data is always fresh when the reset-info overlay auto-reverts after 10 s. The second press still reverts immediately without an extra fetch.
 
