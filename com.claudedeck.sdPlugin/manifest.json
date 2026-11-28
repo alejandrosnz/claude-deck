@@ -48,6 +48,18 @@
           "ShowTitle": false
         }
       ]
+    },
+    {
+      "UUID": "com.claudedeck.credits",
+      "Name": "Usage Credits",
+      "Icon": "assets/icons/credits",
+      "Controllers": ["Keypad"],
+      "States": [
+        {
+          "Image": "assets/icons/credits",
+          "ShowTitle": false
+        }
+      ]
     }
   ]
 }

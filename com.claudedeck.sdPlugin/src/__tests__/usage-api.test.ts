@@ -5,7 +5,7 @@
  * Module-level state is reset before every test via _resetStateForTesting().
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // ── mocks ─────────────────────────────────────────────────────────────────────
 
@@ -33,6 +33,7 @@ import {
   parseUtilization,
   parseResetsAt,
   _resetStateForTesting,
+  nextMonthStartUtc,
 } from '../usage-api';
 
 // ── test helpers ──────────────────────────────────────────────────────────────
@@ -67,13 +68,42 @@ const TYPICAL_BODY = {
 };
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
   vi.clearAllMocks();
   _resetStateForTesting();
   mockReadCredentials.mockResolvedValue(VALID_CREDS);
   mockFetch.mockResolvedValue(okResponse(TYPICAL_BODY));
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 // ── parseUtilization ──────────────────────────────────────────────────────────
+
+describe('extra_usage credits', () => {
+  it('parses utilization when enabled', async () => {
+    mockFetch.mockResolvedValue(
+      okResponse({ ...TYPICAL_BODY, extra_usage: { is_enabled: true, utilization: 96.65 } }),
+    );
+    expect((await fetchUsage())?.creditsPercent).toBe(96.65);
+  });
+
+  it('returns null when disabled or missing', async () => {
+    mockFetch.mockResolvedValue(
+      okResponse({ ...TYPICAL_BODY, extra_usage: { is_enabled: false, utilization: 10 } }),
+    );
+    expect((await fetchUsage())?.creditsPercent).toBeNull();
+    _resetStateForTesting();
+    mockFetch.mockResolvedValue(okResponse(TYPICAL_BODY));
+    expect((await fetchUsage())?.creditsPercent).toBeNull();
+  });
+
+  it('nextMonthStartUtc rolls over the year', () => {
+    expect(nextMonthStartUtc(new Date('2026-12-15T10:00:00Z'))).toBe('2027-01-01T00:00:00.000Z');
+    expect(nextMonthStartUtc(new Date('2026-11-26T10:00:00Z'))).toBe('2026-12-01T00:00:00.000Z');
+  });
+});
 
 describe('parseUtilization', () => {
   it('returns null for null', () => expect(parseUtilization(null)).toBeNull());
@@ -196,15 +226,15 @@ describe('fetchUsage — happy path', () => {
   it('tolerates alternative field names (resetsAt, percentage)', async () => {
     mockFetch.mockResolvedValueOnce(
       okResponse({
-        five_hour: { percentage: 55, resetsAt: '2026-06-01T00:00:00Z' },
-        seven_day: { percent: 20, reset_at: '2026-06-08T00:00:00Z' },
+        five_hour: { percentage: 55, resetsAt: '2099-06-01T00:00:00Z' },
+        seven_day: { percent: 20, reset_at: '2099-06-08T00:00:00Z' },
       }),
     );
     const data = await fetchUsage();
     expect(data?.fiveHourPercent).toBe(55);
-    expect(data?.fiveHourResetsAt).toBe('2026-06-01T00:00:00Z');
+    expect(data?.fiveHourResetsAt).toBe('2099-06-01T00:00:00Z');
     expect(data?.sevenDayPercent).toBe(20);
-    expect(data?.sevenDayResetsAt).toBe('2026-06-08T00:00:00Z');
+    expect(data?.sevenDayResetsAt).toBe('2099-06-08T00:00:00Z');
   });
 
   it('sets fiveHourPercent and sevenDayPercent to null when objects have no utilization', async () => {
@@ -255,13 +285,14 @@ describe('fetchUsage — error handling', () => {
     const first = await fetchUsage();
     expect(first).not.toBeNull();
 
-    // Invalidate TTL but keep data — simulate by resetting only the timestamp
+    // Key press after the minimum refresh age forces a fetch, but keeps the data
+    vi.setSystemTime(Date.now() + 31_000);
     invalidateCache();
 
-    // Second call fails
+    // Second call fails → last good data is returned, not null
     mockFetch.mockRejectedValueOnce(new Error('network timeout'));
-    // Should return null (no stale data since invalidateCache cleared cachedData)
-    expect(await fetchUsage()).toBeNull();
+    expect(await fetchUsage()).toEqual(first);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -274,10 +305,30 @@ describe('fetchUsage — caching', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
-  it('re-fetches after invalidateCache()', async () => {
+  it('re-fetches after invalidateCache() once the cache is 30 s old', async () => {
     await fetchUsage();
+    vi.setSystemTime(Date.now() + 31_000);
     invalidateCache();
     await fetchUsage();
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores repeated invalidateCache() within 30 s (fast key presses)', async () => {
+    await fetchUsage();
+    for (let i = 0; i < 5; i++) {
+      invalidateCache();
+      await fetchUsage();
+    }
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps backoff and cached data after invalidateCache() during a 429 streak', async () => {
+    const first = await fetchUsage();
+    vi.setSystemTime(Date.now() + 121_000);
+    mockFetch.mockResolvedValue({ ok: false, status: 429, headers: new Headers() } as Response);
+    expect(await fetchUsage()).toEqual(first); // 429 → failures=1, backoff 45 s
+    invalidateCache();
+    expect(await fetchUsage()).toEqual(first);
     expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 
@@ -353,6 +404,7 @@ describe('fetchUsage — concurrent call deduplication', () => {
 describe('invalidateCache', () => {
   it('forces a real fetch on the next call', async () => {
     await fetchUsage(); // populates cache
+    vi.setSystemTime(Date.now() + 31_000);
     invalidateCache();
     await fetchUsage(); // must not use cache
     expect(mockFetch).toHaveBeenCalledTimes(2);

@@ -55,6 +55,8 @@ const subscriptionData: UsageData = {
   fiveHourResetsAt: '2026-05-12T18:00:00Z',
   sevenDayPercent: 15,
   sevenDayResetsAt: '2026-05-19T00:00:00Z',
+  creditsPercent: 96.65,
+  creditsResetsAt: '2026-06-01T00:00:00.000Z',
   inferredBillingType: 'subscription',
 };
 
@@ -83,6 +85,24 @@ describe('computeImage', () => {
     it('renders nodata state for usage7d', () => {
       computeImage('com.claudedeck.usage7d', null);
       expect(renderButtonImage).toHaveBeenCalledWith({ kind: 'nodata' }, '7d');
+    });
+  });
+
+  describe('credits button', () => {
+    it('renders creditsPercent with label 30d', () => {
+      computeImage('com.claudedeck.credits', subscriptionData);
+      expect(renderButtonImage).toHaveBeenCalledWith({ kind: 'usage', percent: 96.65 }, '30d');
+    });
+
+    it('renders nodata when credits are disabled', () => {
+      computeImage('com.claudedeck.credits', { ...subscriptionData, creditsPercent: null });
+      expect(renderButtonImage).toHaveBeenCalledWith({ kind: 'nodata' }, '30d');
+    });
+
+    it('reset view uses creditsResetsAt', () => {
+      computeResetImage('com.claudedeck.credits', subscriptionData);
+      expect(formatRemaining).toHaveBeenCalledWith('2026-06-01T00:00:00.000Z');
+      expect(formatResetTime).toHaveBeenCalledWith('2026-06-01T00:00:00.000Z', false);
     });
   });
 

@@ -35,7 +35,7 @@ export interface KeyActionLike {
 
 interface RegisteredButton {
   id: string;
-  /** 'com.claudedeck.usage5h' | 'com.claudedeck.usage7d' */
+  /** 'com.claudedeck.usage5h' | 'com.claudedeck.usage7d' | 'com.claudedeck.credits' */
   manifestId: string;
   /** Direct reference to the SDK action object — avoids getActionById lookup. */
   keyAction: KeyActionLike;
@@ -208,7 +208,7 @@ function clearButtonResetTimer(btn: RegisteredButton): void {
 // ── image computation ─────────────────────────────────────────────────────────
 
 export function computeImage(manifestId: string, data: UsageData | null): string {
-  const { is5h, label } = resolveButtonInfo(manifestId);
+  const { label } = resolveButtonInfo(manifestId);
 
   if (!data) {
     return renderButtonImage({ kind: 'nodata' }, label);
@@ -218,7 +218,7 @@ export function computeImage(manifestId: string, data: UsageData | null): string
     return renderButtonImage({ kind: 'nodata' }, label);
   }
 
-  const percent = is5h ? data.fiveHourPercent : data.sevenDayPercent;
+  const { percent } = pickWindow(label, data);
 
   if (percent === null) {
     return renderButtonImage({ kind: 'nodata' }, label);
@@ -239,7 +239,7 @@ export function computeResetImage(manifestId: string, data: UsageData | null): s
     return renderButtonImage({ kind: 'nodata' }, label);
   }
 
-  const resetsAt = is5h ? data.fiveHourResetsAt : data.sevenDayResetsAt;
+  const { resetsAt } = pickWindow(label, data);
 
   if (!resetsAt) {
     return renderButtonImage({ kind: 'nodata' }, label);
@@ -253,10 +253,19 @@ export function computeResetImage(manifestId: string, data: UsageData | null): s
 
 // ── private helpers ───────────────────────────────────────────────────────────
 
-/** Resolves the display label and 5h/7d flag from a manifest action UUID. */
-function resolveButtonInfo(manifestId: string): { is5h: boolean; label: string } {
+/** Resolves the display label and 5h flag from a manifest action UUID. */
+function resolveButtonInfo(manifestId: string): { is5h: boolean; label: '5h' | '7d' | '30d' } {
   const is5h = manifestId === 'com.claudedeck.usage5h';
-  return { is5h, label: is5h ? '5h' : '7d' };
+  return { is5h, label: is5h ? '5h' : manifestId === 'com.claudedeck.credits' ? '30d' : '7d' };
+}
+
+function pickWindow(
+  label: '5h' | '7d' | '30d',
+  data: UsageData,
+): { percent: number | null; resetsAt: string | null } {
+  if (label === '5h') return { percent: data.fiveHourPercent, resetsAt: data.fiveHourResetsAt };
+  if (label === '30d') return { percent: data.creditsPercent, resetsAt: data.creditsResetsAt };
+  return { percent: data.sevenDayPercent, resetsAt: data.sevenDayResetsAt };
 }
 
 // ── test helpers ──────────────────────────────────────────────────────────────

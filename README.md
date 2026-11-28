@@ -18,8 +18,9 @@ An OpenDeck / Stream Deck plugin that shows Claude Code usage stats on your cont
 |---|---|---|
 | **Usage 5h** | Keypad | Shows the rolling 5-hour token usage as a percentage and time-to-reset. Button colour shifts green → amber → red as the limit approaches. |
 | **Usage 7d** | Keypad | Shows the rolling 7-day token usage as a percentage and time-to-reset. Same colour logic. |
+| **Usage Credits** | Keypad | Shows the monthly usage-credits (extra usage) spend as a percentage. Press shows the time until the 1st of next month. Same colour logic. |
 
-Both buttons refresh automatically every 2 minutes and on press (manual refresh).
+All buttons refresh automatically every 2 minutes and on press (manual refresh).
 
 ### Planned actions (future versions)
 
