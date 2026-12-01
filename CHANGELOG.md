@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **Usage Credits action** (`com.claudedeck.credits`): a third button shows the monthly usage-credits utilization (`extra_usage.utilization`) with the label `30d` and the same colour thresholds. A press shows the time until the next reset. The API does not return a reset time for credits, so the plugin assumes the 1st of next month at 00:00 UTC. The button shows `–%` when usage credits are disabled.
+- **Usage Credits action** (`com.claudedeck.credits`): a third button shows the monthly usage-credits utilization (`extra_usage.utilization`) with the label `30d` and the same colour thresholds. A press shows the time until the next reset. The API does not return a reset time for credits, so the plugin assumes the 1st of next month at 00:00 UTC. The button shows `–%` when usage credits are disabled. When the API sends `utilization: null` (for example at 0 used credits after the monthly reset), the plugin computes the percent from `used_credits / monthly_limit`. The reset on December 1 confirmed the 1st-of-month assumption.
 
 ### Fixed
 - **All buttons showed `–%` after fast repeated key presses** (`usage-api.ts`): each press called `invalidateCache()`, which deleted the cached data and skipped the backoff. Many presses caused HTTP 429, and with no cached data the buttons showed `–%`. Now `invalidateCache()` keeps the cached data and backoff, and a press forces a new fetch only when the cache is older than 30 s. The backoff now counts from the last request attempt, not from the last successful fetch.

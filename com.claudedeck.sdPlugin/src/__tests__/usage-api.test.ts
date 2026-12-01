@@ -89,6 +89,16 @@ describe('extra_usage credits', () => {
     expect((await fetchUsage())?.creditsPercent).toBe(96.65);
   });
 
+  it('computes 0% from used_credits when utilization is null (start of month)', async () => {
+    mockFetch.mockResolvedValue(
+      okResponse({
+        ...TYPICAL_BODY,
+        extra_usage: { is_enabled: true, utilization: null, used_credits: 0, monthly_limit: 14000 },
+      }),
+    );
+    expect((await fetchUsage())?.creditsPercent).toBe(0);
+  });
+
   it('returns null when disabled or missing', async () => {
     mockFetch.mockResolvedValue(
       okResponse({ ...TYPICAL_BODY, extra_usage: { is_enabled: false, utilization: 10 } }),

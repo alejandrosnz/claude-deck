@@ -219,7 +219,7 @@ async function doFetch(): Promise<UsageData | null> {
       fiveHourResetsAt: parseResetsAt(body.five_hour),
       sevenDayPercent,
       sevenDayResetsAt: parseResetsAt(body.seven_day),
-      creditsPercent: body.extra_usage?.is_enabled ? parseUtilization(body.extra_usage) : null,
+      creditsPercent: parseCreditsPercent(body.extra_usage),
       creditsResetsAt: nextMonthStartUtc(),
       inferredBillingType: hasRateLimitData ? 'subscription' : 'api',
     };
@@ -251,6 +251,25 @@ async function doFetch(): Promise<UsageData | null> {
     logger.error(`[claude-deck] Fetch failed: ${err}`);
     return cachedData;
   }
+}
+
+/**
+ * Credits utilization from extra_usage; null when disabled.
+ * The API sends utilization: null when used_credits is 0, so fall back to used / limit.
+ */
+export function parseCreditsPercent(obj: unknown): number | null {
+  if (obj == null || typeof obj !== 'object') return null;
+  const o = obj as Record<string, unknown>;
+  if (!o.is_enabled) return null;
+  const pct = parseUtilization(o);
+  if (pct !== null) return pct;
+  if (
+    typeof o.used_credits === 'number' &&
+    typeof o.monthly_limit === 'number' &&
+    o.monthly_limit > 0
+  )
+    return (o.used_credits / o.monthly_limit) * 100;
+  return null;
 }
 
 /**
