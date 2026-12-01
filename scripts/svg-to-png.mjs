@@ -16,7 +16,7 @@ const require = createRequire(import.meta.url);
 const sharp = require(path.join(__dirname, '../com.claudedeck.sdPlugin/node_modules/sharp'));
 
 const iconDir = path.join(__dirname, '../com.claudedeck.sdPlugin/assets/icons');
-const icons = ['usage5h', 'usage7d'];
+const icons = ['usage5h', 'usage7d', 'credits'];
 
 for (const icon of icons) {
   const svgPath = path.join(iconDir, `${icon}.svg`);

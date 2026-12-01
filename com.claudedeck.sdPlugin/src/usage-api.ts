@@ -30,6 +30,8 @@ import { readCredentials } from './credentials';
 
 const USAGE_API_URL = 'https://api.anthropic.com/api/oauth/usage';
 const CACHE_TTL_MS = 120_000;
+/** Minimum cache age before a key press (invalidateCache) forces a new fetch. */
+const MIN_REFRESH_MS = 30_000;
 const TOKEN_EXPIRY_MARGIN_MS = 10 * 60 * 1_000; // 10 minutes
 const BACKOFF_INTERVALS_MS = [45_000, 90_000, 180_000, 300_000];
 
@@ -38,6 +40,9 @@ export interface UsageData {
   fiveHourResetsAt: string | null;
   sevenDayPercent: number | null;
   sevenDayResetsAt: string | null;
+  /** Monthly usage-credits (extra_usage) utilization; null when disabled. */
+  creditsPercent: number | null;
+  creditsResetsAt: string | null;
   /** 'subscription' when rate-limit fields are present; 'api' otherwise. */
   inferredBillingType: 'subscription' | 'api';
 }
@@ -47,6 +52,10 @@ export interface UsageData {
 let cachedData: UsageData | null = null;
 let cacheTimestamp = 0;
 let consecutiveFailures = 0;
+/** Set by invalidateCache(): shortens the TTL to MIN_REFRESH_MS for the next call. */
+let forceRefresh = false;
+/** When the last HTTP attempt started; backoff counts from here, not from the last success. */
+let lastAttemptTimestamp = 0;
 /** Pending fetch promise — prevents concurrent requests. */
 let pendingFetch: Promise<UsageData | null> | null = null;
 
@@ -61,7 +70,7 @@ export async function fetchUsage(): Promise<UsageData | null> {
   // If a resets_at timestamp has passed, the cached utilization is for the old
   // block — bypass the cache so we pick up the new block's (near-zero) data.
   const age = Date.now() - cacheTimestamp;
-  if (cachedData && age < CACHE_TTL_MS) {
+  if (cachedData && age < (forceRefresh ? MIN_REFRESH_MS : CACHE_TTL_MS)) {
     if (!isDataStale(cachedData)) {
       logger.info(`[claude-deck] fetchUsage — cache hit (age=${Math.round(age / 1_000)}s)`);
       return cachedData;
@@ -72,7 +81,8 @@ export async function fetchUsage(): Promise<UsageData | null> {
   // Apply backoff if we have stale cache and are in a failure streak
   // (but not when a block reset was detected — we want fresh data then).
   const backoff = getBackoffMs();
-  if (backoff > 0 && cachedData && age < backoff && !isDataStale(cachedData)) {
+  const sinceAttempt = Date.now() - lastAttemptTimestamp;
+  if (backoff > 0 && cachedData && sinceAttempt < backoff && !isDataStale(cachedData)) {
     logger.info(
       `[claude-deck] fetchUsage — backoff (failures=${consecutiveFailures} wait=${backoff / 1_000}s)`,
     );
@@ -84,6 +94,8 @@ export async function fetchUsage(): Promise<UsageData | null> {
     logger.info('[claude-deck] fetchUsage — joining pending fetch');
     return pendingFetch;
   }
+  forceRefresh = false;
+  lastAttemptTimestamp = Date.now();
   pendingFetch = doFetch();
   try {
     return await pendingFetch;
@@ -92,17 +104,22 @@ export async function fetchUsage(): Promise<UsageData | null> {
   }
 }
 
-/** Clears the in-memory cache, forcing a real fetch on the next call. */
+/**
+ * Forces a real fetch on the next call if the cache is older than MIN_REFRESH_MS.
+ * Keeps cachedData as the fallback for 429 / errors, and keeps backoff active,
+ * so fast repeated key presses cannot flood the API or blank the buttons.
+ */
 export function invalidateCache(): void {
-  cachedData = null;
-  cacheTimestamp = 0;
+  forceRefresh = true;
 }
 
 /** @internal Resets all module-level state. Only for use in tests. */
 export function _resetStateForTesting(): void {
   cachedData = null;
   cacheTimestamp = 0;
+  lastAttemptTimestamp = 0;
   consecutiveFailures = 0;
+  forceRefresh = false;
   pendingFetch = null;
 }
 
@@ -202,6 +219,8 @@ async function doFetch(): Promise<UsageData | null> {
       fiveHourResetsAt: parseResetsAt(body.five_hour),
       sevenDayPercent,
       sevenDayResetsAt: parseResetsAt(body.seven_day),
+      creditsPercent: parseCreditsPercent(body.extra_usage),
+      creditsResetsAt: nextMonthStartUtc(),
       inferredBillingType: hasRateLimitData ? 'subscription' : 'api',
     };
 
@@ -232,6 +251,33 @@ async function doFetch(): Promise<UsageData | null> {
     logger.error(`[claude-deck] Fetch failed: ${err}`);
     return cachedData;
   }
+}
+
+/**
+ * Credits utilization from extra_usage; null when disabled.
+ * The API sends utilization: null when used_credits is 0, so fall back to used / limit.
+ */
+export function parseCreditsPercent(obj: unknown): number | null {
+  if (obj == null || typeof obj !== 'object') return null;
+  const o = obj as Record<string, unknown>;
+  if (!o.is_enabled) return null;
+  const pct = parseUtilization(o);
+  if (pct !== null) return pct;
+  if (
+    typeof o.used_credits === 'number' &&
+    typeof o.monthly_limit === 'number' &&
+    o.monthly_limit > 0
+  )
+    return (o.used_credits / o.monthly_limit) * 100;
+  return null;
+}
+
+/**
+ * extra_usage has no resets_at field, so assume credits reset on the 1st of the month.
+ * shortcut: assumes UTC midnight, switch to an API field if one appears.
+ */
+export function nextMonthStartUtc(now = new Date()): string {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
 }
 
 /**
